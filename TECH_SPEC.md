@@ -1,0 +1,212 @@
+# TECH SPEC — Scholaris
+
+Version 0.3 · 2026-12-13 · Stack: **Laravel for Go** (backend) + **Expo React Native** (Android/iOS/web) + **gluestack-ui** · **Bun** · ID/EN · self-hosted NixOS VPS
+
+> Rev 0.3: backend framework is **Laravel for Go** (the official Laravel framework for Go), not raw Gin and not PHP. All docs are English. JS tooling is **Bun**.
+
+## 1. Architecture Overview
+
+```
+┌──────────────┐   HTTPS    ┌──────────────────────────────┐
+│ RN client    │ ─────────► │  apps/api — Laravel for Go   │
+│ Android/iOS  │ ◄───────── │  HTTP server (REST /api/v1)  │
+│ + Web        │            │  queue worker  (reminders)   │
+└──────────────┘            │  scheduler    (cron jobs)    │
+                            └──────────────┬───────────────┘
+                                           ▼
+              PostgreSQL · MinIO (files) · SMTP/push provider
+```
+
+One Laravel for Go application owns the domain. It provides, out of the box: routing, middleware, validation, ORM (models), migrations, queues, task scheduling, mail/notifications, file storage, and broadcasting.
+
+**Processes** (same app, run as separate units):
+- **HTTP server** — REST API (`go run .` / built binary).
+- **Queue worker** — `laravel queue:work` on the **database** connection (free, no Redis).
+- **Scheduler** — one cron entry running `laravel schedule:run` every minute; it dispatches scrape + reminder jobs.
+
+There is no separate scraper service: scraping is a scheduled console command/job inside the app. This keeps one source of truth and one deployable.
+
+## 2. Layout (monorepo, Bun workspaces)
+
+```
+scholaris/
+├─ apps/
+│  ├─ api/            # Laravel for Go app (Go module named "app")
+│  └─ mobile/         # Expo RN + react-native-web (Bun tooling)
+├─ packages/
+│  └─ types/          # shared TypeScript types (API contracts)
+├─ docs/              # PRD, TECH_SPEC, ROADMAP, ADR
+├─ deploy/            # NixOS modules, systemd units, env samples
+└─ CLAUDE.md
+```
+
+Root `package.json` with `"workspaces": ["apps/*", "packages/*"]`, managed by **Bun**.
+
+## 3. Technology Choices
+
+| Layer | Choice | Why |
+|---|---|---|
+| Backend | **Laravel for Go** (beta), Go 1.27+ | official Laravel framework; routing, ORM, migrations, queues, scheduler, mail, storage |
+| DB | PostgreSQL | primary store + full-text search |
+| Queue | Laravel queue, **database** driver | free, no Redis |
+| Cache | Laravel cache, database/file driver | free; Redis later if needed |
+| Files | Laravel file storage → **MinIO** (S3-compatible, self-hosted) | free, no cloud lock-in |
+| Mail | Laravel mail: Resend / SES / **custom SMTP transport** | free tier or free self-hosted |
+| Push | Expo Push (free tier) + web push (VAPID) | free, pragmatic |
+| Auth | `auth.Session` + custom stateless token guard + Google social login | mobile-friendly |
+| Mobile/web | Expo RN + `react-native-web` | 1 codebase → 3 platforms |
+| UI | gluestack-ui | universal components |
+| State | TanStack Query + Zustand | server vs client state |
+| i18n | i18next + react-i18next | ID default, EN |
+| JS runtime/pkg | **Bun** | replaces Node + pnpm for tooling |
+| Deploy | NixOS VPS (flake): systemd + nginx/TLS | matches your setup |
+
+## 4. Data Model (Laravel models)
+
+```
+Source
+  id, name, url, country, scraper_key, health_status, last_scraped_at, is_active
+
+Scholarship
+  id, slug, name, provider, country, level, funding,
+  status (draft|open|closed|announced), deadline_at, announced_at,
+  duration, language, eligibility_summary, benefits, url, source_id,
+  created_by, verified_at, stale_flag, search_vector, timestamps
+
+DocumentRequirement
+  id, scholarship_id, name, is_required, description, sort_order
+
+ApplicationStep
+  id, scholarship_id, order, title, description, offset_days
+
+TimelineEvent
+  id, scholarship_id, event_date, label, description, source_id
+
+User
+  id, name, email, password, remember_token, google_id, locale, role (user|admin), timestamps
+
+PersonalAccessToken
+  id, user_id, token_hash, name, abilities, last_used_at, expires_at
+
+UserApplication
+  id, user_id, scholarship_id, status, current_step, notes, applied_at,
+  timestamps, unique(user_id, scholarship_id)
+  status: researching|documents|ready|submitted|interview|accepted|rejected|withdrawn
+
+UserDocument
+  id, user_application_id, document_id, status, file_path, note, updated_at
+  status: missing|draft|ready|uploaded
+
+Notification
+  id, user_id, kind, title, body, read_at, created_at
+
+Reminder
+  id, user_application_id, trigger_at, channel, status, sent_at, error, attempts
+
+CorrectionReport
+  id, user_id, scholarship_id, field, message, status, reviewed_by
+```
+
+Migrations via `database/migrations`; seed via `database/seeders`; factories in `database/factories`.
+
+## 5. API Design (REST, `/api/v1`)
+
+Public:
+- `GET /scholarships` — filters `country`, `level`, `status`, `q`, `sort=deadline`, pagination.
+- `GET /scholarships/{slug}` — detail incl. documents, steps, timeline, source.
+- `GET /meta/filters` — distinct countries/levels/providers.
+- `POST /auth/register`, `POST /auth/login`, `POST /auth/logout`.
+- `GET /auth/google`, `GET /auth/google/callback`.
+
+Authed (user, Bearer token):
+- `GET /me`, `PATCH /me` (locale, reminder prefs).
+- `GET/POST /me/applications`, `PATCH /me/applications/{id}`.
+- `GET/POST/PATCH /me/documents/{id}`, `POST /me/documents/{id}/upload`.
+- `GET /me/notifications`, `POST /me/notifications/{id}/read`.
+- `POST /scholarships/{id}/report`.
+
+Admin (role `admin`, role-gated UI inside the same app):
+- CRUD `/admin/scholarships`, `/admin/documents`, `/admin/steps`, `/admin/timeline`, `/admin/sources`.
+- `POST /admin/scholarships/{id}/verify`, `PATCH /admin/scholarships/{id}/stale`.
+- `GET /admin/scrape-runs`, `POST /admin/sources/{id}/run`.
+- `GET /admin/reports`, `PATCH /admin/reports/{id}`.
+
+**Conventions:** lists `{ data, meta }`; errors `{ message, errors }`; UTC ISO-8601 datetimes; token guard returns `401 { message }`.
+
+## 6. Scraping Design
+
+- **Per-source adapter** (`app/scraper/sources/<key>`): fetch → parse (HTML selectors / JSON-LD / meta) → normalize → upsert.
+- **Schedule:** a Laravel scheduled command runs per-source cadence (hourly popular, daily the rest) and dispatches queued jobs with a per-source concurrency limit + politeness delay.
+- **Normalize:** map to the `Scholarship` schema; extract deadline (with timezone), documents, steps; keep a raw snapshot for diffing.
+- **Health check:** expected fields + count sanity; on failure set `health_status=degraded` and skip writes.
+- **Stale detection:** source no longer lists a scholarship, or deadline passed with no update → `stale_flag=true` + admin notification.
+- **Admin override:** any scraped field is editable; edits are protected from blind overwrite (diff + confirm).
+- **Observability:** `scrape_run` log (source, started, fetched, upserted, errors) shown in admin.
+
+## 7. Reminder / Notification
+
+- Offsets configurable per user: default H-30, H-7, H-1 (plus "at deadline").
+- A scheduled job generates `reminder` rows ahead of time; the queue worker sends them and marks `sent`. Idempotent by `(application, trigger_at, channel)`.
+- **Channels:** email (Laravel mailables, queued), push (Expo Push → FCM/APNs; web push VAPID), in-app (`Notification` table).
+- Retry with backoff + `error`/`attempts`; dead-letter after N tries.
+
+## 8. Auth & Security
+
+- `auth.Session` middleware for any server-rendered pages; passwords hashed; remember-me supported.
+- **RN clients use a stateless Bearer token guard** we implement: `personal_access_tokens` table + middleware that resolves the user from the token. Tokens revocable per user.
+- Google login via Laravel's social login support.
+- Roles stored on `User`; admin actions guarded by an ability/authorization check.
+- Rate limiting on auth + write endpoints; CORS allowlist for the web origin.
+- Uploads: mime/size validation, private bucket, random object keys; optional AV hook.
+- Secrets via env / NixOS secrets; never committed.
+
+## 9. i18n
+
+- Locale `id` (default) + `en`; no hardcoded UI copy.
+- API stores/returns enum values + slugs; client maps to localized labels.
+- Dates/numbers via `Intl` per locale.
+
+## 10. Deployment (NixOS VPS)
+
+- `deploy/`: flake/module with systemd units for the HTTP server, queue worker, and scheduler timer; nginx (TLS via ACME); Postgres; MinIO.
+- Build the Go binary; run migrations + seed on deploy.
+- Backups: daily Postgres dump + MinIO bucket; tested restore.
+- Secrets in NixOS secrets (e.g. sops-nix), not in git.
+
+## 11. Testing Strategy
+
+- **Go:** feature tests through the HTTP stack (`tests.New(t)`, `client.Get(...).AssertOK()`, JSON assertions), database seeding/refresh, queue fakes, time travel.
+- **Scraper:** table-driven parser tests with real-HTML fixtures.
+- **Mobile:** Jest component tests; E2E smoke (Maestro) on browse → save → tracker.
+- **Contract:** shared TS types checked against the Go API.
+
+## 12. CI/CD
+
+- Lint: `golangci-lint`; ESLint + Prettier (via Bun).
+- Tests on PR; web/mobile build on demand; staging on merge to `main`, production on tag.
+- Branch model: trunk-based, feature branches + PR (user merges).
+
+## 13. Resolved Decisions (open tech questions → MVP choice)
+
+| Question | Choice | Reason |
+|---|---|---|
+| Backend framework | **Laravel for Go** | official Laravel framework; full-stack out of the box |
+| Search | **Postgres `tsvector`** | free, enough for MVP, zero extra ops |
+| File storage | **MinIO on VPS** | free, S3-compatible, self-hosted |
+| Queue | **Database driver** | free, no Redis |
+| Push mobile | **Expo Push (free tier)** | free, fast, no self-hosted push server |
+| Push web | **Web push VAPID** | free, self-hosted |
+| Admin panel | **Role-gated screens in the same app (web)** | free, 1 codebase, no separate SPA |
+| Email | **Resend/SES free tier or custom SMTP transport** | free, swappable |
+| JS tooling | **Bun** | replaces Node + pnpm |
+
+## 14. Framework-Beta Risk
+
+Laravel for Go is **beta** (pre-1.0); APIs and configuration may break between releases, and it requires **Go 1.27+**. Mitigations: pin the framework version, follow the upgrade guide, keep framework coupling at the edges (handlers/services), and cover domain logic with tests that do not depend on framework internals.
+
+## 15. Open Technical Questions
+
+- Whether to keep the default Inertia/React web scaffold or go all-in on `react-native-web` (current choice: RN web).
+- Expo push vs a self-hosted push relay at scale.
+- Full-text search: Postgres `tsvector` (chosen) vs Meilisearch later.
+- Bun as the runtime for Expo tooling vs Node as a fallback if an Expo SDK feature requires it.

@@ -1,0 +1,57 @@
+# ---- Environment / secrets ----
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# ---- Go (apps/api) ----
+/apps/api/app
+/apps/api/*.test
+/apps/api/*.out
+/apps/api/coverage.*
+/apps/api/tmp/
+/bin/
+
+# ---- Node / Bun / Expo (apps/mobile) ----
+node_modules/
+.expo/
+dist/
+build/
+.web-build/
+.turbo/
+*.tsbuildinfo
+/apps/mobile/*.lockb
+bun.lockb
+
+# Lockfiles kept on purpose: bun.lock / package-lock.json / go.sum
+
+# ---- Storage / uploads (MinIO local data, logs) ----
+/storage/app/private/*
+/storage/app/public/*
+/storage/framework/cache/data/*
+/storage/framework/sessions/*
+/storage/framework/views/*
+/storage/logs/*.log
+!/storage/logs/.gitkeep
+
+# ---- Databases / dumps ----
+*.sqlite
+*.sqlite3
+*.db
+*.dump
+*.sql.gz
+
+# ---- Test / coverage output ----
+coverage/
+coverage.out
+*.cov
+test-results/
+playwright-report/
+
+# ---- Editors / OS ----
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
