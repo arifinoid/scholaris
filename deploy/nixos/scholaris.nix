@@ -75,15 +75,24 @@ in
     services.postgresql = lib.mkIf cfg.enablePostgres {
       enable = true;
       package = pkgs.postgresql_17;
+      # enableTCPIP stays at its default (false): Postgres then listens on
+      # localhost only, which is all the local services need.
       ensureDatabases = [ "scholaris" ];
       ensureUsers = [
         {
           name = "scholaris";
-          ensurePermissions = {
-            "DATABASE scholaris" = "ALL PRIVILEGES";
-          };
+          # Own the database so migrations can create tables in `public`.
+          ensureDBOwnership = true;
         }
       ];
+      # Loopback-only trust keeps the local deploy simple (no password hash to
+      # generate at eval time). Tighten to md5/scram and set the role password
+      # via ensureUsers.ensureClauses.password if this host is shared.
+      authentication = lib.mkForce ''
+        local all all peer
+        host all all 127.0.0.1/32 trust
+        host all all ::1/128 trust
+      '';
     };
 
     # ---- MinIO (S3-compatible document storage) ---------------------------
