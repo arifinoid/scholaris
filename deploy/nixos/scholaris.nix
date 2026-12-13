@@ -1,0 +1,346 @@
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
+let
+  cfg = config.services.scholaris;
+
+  # Release directory written by the deploy job over ssh (same pattern as the
+  # other VPS apps: releases/<sha> + a `current` symlink). The Nix module never
+  # builds the Go binary; CI produces it and the deploy job uploads it.
+  appRoot = "/srv/scholaris";
+
+  # Persistent state that must survive releases: local MinIO data lives in the
+  # service's home, uploads and logs under /var/lib/scholaris.
+  dataDir = "/var/lib/scholaris";
+
+  # nginx drops every parent add_header as soon as a location defines its own,
+  # so each location repeats the security headers.
+  securityHeaders = ''
+    add_header X-Frame-Options "SAMEORIGIN" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+  '';
+in
+{
+  options.services.scholaris = {
+    enable = lib.mkEnableOption "Scholaris API, queue worker, and scheduler";
+
+    domain = lib.mkOption {
+      type = lib.types.str;
+      default = "scholaris.example";
+      description = "Public domain used by nginx and ACME.";
+    };
+
+    port = lib.mkOption {
+      type = lib.types.port;
+      default = 8080;
+      description = "Local port the API listens on (behind nginx).";
+    };
+
+    adminEmail = lib.mkOption {
+      type = lib.types.str;
+      default = "admin@example.com";
+      description = "ACME contact email for TLS certificates.";
+    };
+
+    # Postgres and MinIO are declared here so a staging host can be brought up
+    # from this module alone. On the shared VPS, set these to false if the
+    # services are already managed by another module.
+    enablePostgres = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = "Manage a local PostgreSQL 17 instance for Scholaris.";
+    };
+
+    enableMinio = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = "Manage a local MinIO instance for document storage.";
+    };
+
+    # Binary path inside the release directory. The deploy job must place the
+    # built executable here.
+    binary = lib.mkOption {
+      type = lib.types.str;
+      default = "${appRoot}/current/scholaris";
+      description = "Path to the Scholaris executable.";
+    };
+  };
+
+  config = lib.mkIf cfg.enable {
+    # ---- PostgreSQL -------------------------------------------------------
+    services.postgresql = lib.mkIf cfg.enablePostgres {
+      enable = true;
+      package = pkgs.postgresql_17;
+      ensureDatabases = [ "scholaris" ];
+      ensureUsers = [
+        {
+          name = "scholaris";
+          ensurePermissions = {
+            "DATABASE scholaris" = "ALL PRIVILEGES";
+          };
+        }
+      ];
+    };
+
+    # ---- MinIO (S3-compatible document storage) ---------------------------
+    services.minio = lib.mkIf cfg.enableMinio {
+      enable = true;
+      rootCredentialsFile = config.sops.secrets."scholaris-minio-root".path;
+      listenAddress = "127.0.0.1:9000";
+      consoleAddress = "127.0.0.1:9001";
+      dataDir = [ "${dataDir}/minio" ];
+    };
+
+    # MinIO reads MINIO_ROOT_USER / MINIO_ROOT_PASSWORD from this file.
+    sops.secrets."scholaris-minio-root" = lib.mkIf cfg.enableMinio {
+      path = "${dataDir}/minio-root.env";
+      mode = "0400";
+      restartUnits = [ "minio.service" ];
+    };
+
+    # ---- Environment / secrets -------------------------------------------
+    # Rendered at activation from sops; the services read this file. Credentials
+    # never sit in a hand-edited /etc file or the Nix store.
+    sops.templates."scholaris-env" = {
+      path = "/etc/scholaris.env";
+      mode = "0400";
+      restartUnits = [
+        "scholaris-api.service"
+        "scholaris-queue.service"
+      ];
+      content = ''
+        APP_NAME=Scholaris
+        APP_ENV=production
+        APP_KEY=${config.sops.placeholder."scholaris/app_key"}
+        APP_URL=https://${cfg.domain}
+
+        DB_CONNECTION=postgres
+        DB_HOST=127.0.0.1
+        DB_PORT=5432
+        DB_DATABASE=scholaris
+        DB_USERNAME=scholaris
+        DB_PASSWORD=${config.sops.placeholder."scholaris/db_password"}
+
+        QUEUE_CONNECTION=database
+        CACHE_STORE=database
+
+        FILE_DISK=s3
+        S3_ENDPOINT=http://127.0.0.1:9000
+        S3_BUCKET=scholaris
+        S3_ACCESS_KEY=${config.sops.placeholder."scholaris/s3_access_key"}
+        S3_SECRET_KEY=${config.sops.placeholder."scholaris/s3_secret_key"}
+        S3_REGION=us-east-1
+        S3_USE_PATH_STYLE=true
+
+        MAIL_MAILER=resend
+        MAIL_FROM_ADDRESS=no-reply@${cfg.domain}
+        MAIL_FROM_NAME=Scholaris
+        RESEND_API_KEY=${config.sops.placeholder."scholaris/resend_api_key"}
+
+        GOOGLE_CLIENT_ID=${config.sops.placeholder."scholaris/google_client_id"}
+        GOOGLE_CLIENT_SECRET=${config.sops.placeholder."scholaris/google_client_secret"}
+        GOOGLE_REDIRECT_URI=https://${cfg.domain}/api/v1/auth/google/callback
+
+        SERVICE_TOKEN=${config.sops.placeholder."scholaris/service_token"}
+        VAPID_PUBLIC_KEY=${config.sops.placeholder."scholaris/vapid_public_key"}
+        VAPID_PRIVATE_KEY=${config.sops.placeholder."scholaris/vapid_private_key"}
+      '';
+    };
+
+    # ---- nginx + TLS ------------------------------------------------------
+    services.nginx = {
+      enable = true;
+      recommendedProxySettings = true;
+      recommendedTlsSettings = true;
+      recommendedGzipSettings = true;
+
+      virtualHosts.${cfg.domain} = {
+        serverName = cfg.domain;
+        forceSSL = true;
+        enableACME = true;
+
+        # Phase 0: everything is proxied to the API, including the root JSON.
+        # Phase 4 replaces "/" with the react-native-web static export.
+        locations."/" = {
+          proxyPass = "http://127.0.0.1:${toString cfg.port}";
+          proxyWebsockets = true;
+          extraConfig = securityHeaders;
+        };
+      };
+    };
+
+    security.acme = {
+      acceptTerms = true;
+      certs.${cfg.domain} = {
+        email = cfg.adminEmail;
+        domain = cfg.domain;
+      };
+    };
+
+    # ---- System user ------------------------------------------------------
+    users.users.scholaris = {
+      isSystemUser = true;
+      group = "scholaris";
+      home = dataDir;
+      description = "Scholaris service user";
+    };
+    users.groups.scholaris = { };
+
+    # ---- API --------------------------------------------------------------
+    systemd.services.scholaris-api = {
+      description = "Scholaris API (Laravel for Go)";
+      after = [
+        "network.target"
+        "postgresql.service"
+      ];
+      wantedBy = [ "multi-user.target" ];
+      unitConfig.ConditionPathExists = cfg.binary;
+      environment = {
+        HOME = dataDir;
+        SSL_CERT_FILE = "/etc/ssl/certs/ca-certificates.crt";
+        SSL_CERT_DIR = "/etc/ssl/certs";
+      };
+      serviceConfig = {
+        WorkingDirectory = dataDir;
+        EnvironmentFile = "/etc/scholaris.env";
+        ExecStart = "${cfg.binary}";
+        Restart = "on-failure";
+        RestartSec = 5;
+
+        User = "scholaris";
+        Group = "scholaris";
+        NoNewPrivileges = true;
+        ProtectSystem = "strict";
+        ProtectHome = true;
+        PrivateTmp = true;
+        PrivateDevices = true;
+        ProtectKernelTunables = true;
+        ProtectControlGroups = true;
+        RestrictSUIDSGID = true;
+        LockPersonality = true;
+        RestrictAddressFamilies = [
+          "AF_UNIX"
+          "AF_INET"
+          "AF_INET6"
+        ];
+        ReadWritePaths = [ dataDir ];
+      };
+    };
+
+    # ---- Queue worker -----------------------------------------------------
+    systemd.services.scholaris-queue = {
+      description = "Scholaris queue worker (reminders, mail)";
+      after = [
+        "network.target"
+        "postgresql.service"
+      ];
+      wantedBy = [ "multi-user.target" ];
+      unitConfig.ConditionPathExists = cfg.binary;
+      environment = {
+        HOME = dataDir;
+        SSL_CERT_FILE = "/etc/ssl/certs/ca-certificates.crt";
+        SSL_CERT_DIR = "/etc/ssl/certs";
+      };
+      serviceConfig = {
+        WorkingDirectory = dataDir;
+        EnvironmentFile = "/etc/scholaris.env";
+        ExecStart = "${cfg.binary} queue:work";
+        Restart = "on-failure";
+        RestartSec = 5;
+
+        User = "scholaris";
+        Group = "scholaris";
+        NoNewPrivileges = true;
+        ProtectSystem = "strict";
+        ProtectHome = true;
+        PrivateTmp = true;
+        PrivateDevices = true;
+        ProtectKernelTunables = true;
+        ProtectControlGroups = true;
+        RestrictSUIDSGID = true;
+        LockPersonality = true;
+        RestrictAddressFamilies = [
+          "AF_UNIX"
+          "AF_INET"
+          "AF_INET6"
+        ];
+        ReadWritePaths = [ dataDir ];
+      };
+    };
+
+    # ---- Scheduler (every minute) -----------------------------------------
+    systemd.services.scholaris-scheduler = {
+      description = "Scholaris scheduler";
+      after = [
+        "network.target"
+        "postgresql.service"
+      ];
+      unitConfig.ConditionPathExists = cfg.binary;
+      environment.HOME = dataDir;
+      serviceConfig = {
+        Type = "oneshot";
+        WorkingDirectory = dataDir;
+        EnvironmentFile = "/etc/scholaris.env";
+        ExecStart = "${cfg.binary} schedule:run";
+
+        User = "scholaris";
+        Group = "scholaris";
+        NoNewPrivileges = true;
+        ProtectSystem = "strict";
+        ProtectHome = true;
+        PrivateTmp = true;
+        ReadWritePaths = [ dataDir ];
+      };
+    };
+
+    systemd.timers.scholaris-scheduler = {
+      description = "Run the Scholaris scheduler every minute";
+      wantedBy = [ "timers.target" ];
+      timerConfig = {
+        OnCalendar = "*:*:00";
+        Persistent = true;
+        Unit = "scholaris-scheduler.service";
+      };
+    };
+
+    # ---- Migrations (forward-only, run on deploy) -------------------------
+    # Not wantedBy anything: a failed migration must stop the deploy instead of
+    # letting the API serve a half-migrated schema.
+    systemd.services.scholaris-migrate = {
+      description = "Scholaris database migrations";
+      after = [
+        "network.target"
+        "postgresql.service"
+      ];
+      unitConfig.ConditionPathExists = cfg.binary;
+      environment.HOME = dataDir;
+      serviceConfig = {
+        Type = "oneshot";
+        WorkingDirectory = dataDir;
+        EnvironmentFile = "/etc/scholaris.env";
+        ExecStart = "${cfg.binary} migrate";
+
+        User = "scholaris";
+        Group = "scholaris";
+        NoNewPrivileges = true;
+        ProtectSystem = "strict";
+        ProtectHome = true;
+        PrivateTmp = true;
+        ReadWritePaths = [ dataDir ];
+      };
+    };
+
+    # ---- Release + state directories --------------------------------------
+    systemd.tmpfiles.rules = [
+      "d ${appRoot} 0755 root root -"
+      "d ${appRoot}/releases 0755 root root -"
+      "d ${dataDir} 0750 scholaris scholaris -"
+    ];
+
+    environment.systemPackages = [ pkgs.rsync ];
+  };
+}

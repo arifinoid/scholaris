@@ -1,0 +1,23 @@
+{
+  "name": "scholaris",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Scholaris — centralized fully-funded overseas scholarship directory, application tracker, and deadline alerts.",
+  "workspaces": [
+    "apps/mobile",
+    "packages/*"
+  ],
+  "scripts": {
+    "mobile": "bun run --filter mobile start",
+    "mobile:web": "bun run --filter mobile web",
+    "mobile:android": "bun run --filter mobile android",
+    "mobile:ios": "bun run --filter mobile ios",
+    "test:mobile": "bun run --filter mobile test",
+    "lint:mobile": "bun run --filter mobile lint",
+    "typecheck:mobile": "bun run --filter mobile typecheck",
+    "build:web": "bun run --filter mobile build:web"
+  },
+  "engines": {
+    "bun": ">=1.2"
+  }
+}
