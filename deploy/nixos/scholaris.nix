@@ -118,23 +118,18 @@ in
         APP_KEY=${config.sops.placeholder."scholaris/app_key"}
         APP_URL=https://${cfg.domain}
 
-        DB_CONNECTION=postgres
-        DB_HOST=127.0.0.1
-        DB_PORT=5432
-        DB_DATABASE=scholaris
-        DB_USERNAME=scholaris
-        DB_PASSWORD=${config.sops.placeholder."scholaris/db_password"}
+        DATABASE_URL=postgres://scholaris:${config.sops.placeholder."scholaris/db_password"}@127.0.0.1:5432/scholaris
 
         QUEUE_CONNECTION=database
         CACHE_STORE=database
 
-        FILE_DISK=s3
-        S3_ENDPOINT=http://127.0.0.1:9000
-        S3_BUCKET=scholaris
-        S3_ACCESS_KEY=${config.sops.placeholder."scholaris/s3_access_key"}
-        S3_SECRET_KEY=${config.sops.placeholder."scholaris/s3_secret_key"}
-        S3_REGION=us-east-1
-        S3_USE_PATH_STYLE=true
+        FILESYSTEM_DISK=s3
+        AWS_ENDPOINT=http://127.0.0.1:9000
+        AWS_BUCKET=scholaris
+        AWS_ACCESS_KEY_ID=${config.sops.placeholder."scholaris/s3_access_key"}
+        AWS_SECRET_ACCESS_KEY=${config.sops.placeholder."scholaris/s3_secret_key"}
+        AWS_DEFAULT_REGION=us-east-1
+        AWS_USE_PATH_STYLE_ENDPOINT=true
 
         MAIL_MAILER=resend
         MAIL_FROM_ADDRESS=no-reply@${cfg.domain}

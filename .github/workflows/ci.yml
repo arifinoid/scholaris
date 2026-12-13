@@ -47,12 +47,9 @@ jobs:
           --health-timeout 5s
           --health-retries 5
     env:
-      DB_CONNECTION: pgsql
-      DB_HOST: 127.0.0.1
-      DB_PORT: 5432
-      DB_DATABASE: scholaris_test
-      DB_USERNAME: scholaris
-      DB_PASSWORD: scholaris
+      # Laravel for Go reads the default connection from DATABASE_URL; it does
+      # not assemble one from DB_HOST/DB_PORT/DB_DATABASE/DB_USERNAME.
+      DATABASE_URL: postgres://scholaris:scholaris@127.0.0.1:5432/scholaris_test?sslmode=disable
       APP_ENV: testing
     steps:
       - uses: actions/checkout@v4

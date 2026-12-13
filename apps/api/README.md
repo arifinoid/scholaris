@@ -16,7 +16,7 @@ Built with [Laravel for Go](https://laravel.com/go) (beta). Go 1.27+ required.
 ## Getting started
 
 ```bash
-cp .env.example .env          # fill DB_* and APP_KEY
+cp .env.example .env          # fill DATABASE_URL and APP_KEY
 go run .                      # start the HTTP server (also runs migrations/seed on boot)
 # or, with the Laravel CLI installed:
 laravel migrate
@@ -53,9 +53,10 @@ See `TECH_SPEC.md` §5 for the full endpoint contract.
 
 ## Configuration
 
-Key env vars (see `.env.example`): `APP_KEY`, `DB_*`, `QUEUE_CONNECTION=database`,
-`FILE_DISK=s3` (MinIO), `MAIL_MAILER=resend`, `GOOGLE_CLIENT_ID/SECRET`,
-`SERVICE_TOKEN`, `VAPID_*`.
+Key env vars (see `.env.example`): `APP_KEY`, `DATABASE_URL`,
+`QUEUE_CONNECTION=database`, `FILESYSTEM_DISK=s3` with the `AWS_*` variables
+(MinIO), `MAIL_MAILER=resend`, `GOOGLE_CLIENT_ID/SECRET`, `SERVICE_TOKEN`,
+`VAPID_*`.
 
 ## Data & sources
 
