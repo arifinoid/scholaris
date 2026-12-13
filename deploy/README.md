@@ -17,6 +17,11 @@ Postgres and MinIO are managed by the module by default so a staging host can be
 brought up from this repo alone. On a shared host that already runs them, set
 `services.scholaris.enablePostgres = false;` / `enableMinio = false;`.
 
+Postgres listens on localhost only. The module's `pg_hba.conf` uses loopback-only
+`trust` so no password hash has to be generated at eval time; the `scholaris`
+role owns the `scholaris` database. Tighten this to md5/scram (and set the role
+password via `ensureUsers.ensureClauses.password`) if the host is shared.
+
 ## Units
 
 | Unit | Purpose |
