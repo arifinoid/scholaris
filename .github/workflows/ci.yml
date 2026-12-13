@@ -1,0 +1,97 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Detects which apps are scaffolded so the workflow stays green during Phase 0
+  # while apps/api and apps/mobile do not exist yet. When both exist, the
+  # per-app `if` conditions are always true and can be deleted.
+  detect:
+    name: Detect scaffolded apps
+    runs-on: ubuntu-latest
+    outputs:
+      backend: ${{ steps.detect.outputs.backend }}
+      mobile: ${{ steps.detect.outputs.mobile }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: detect
+        run: |
+          echo "backend=$([ -f apps/api/go.mod ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          echo "mobile=$([ -f apps/mobile/package.json ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
+  backend:
+    name: Backend (Laravel for Go)
+    needs: detect
+    if: needs.detect.outputs.backend == 'true'
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: scholaris_test
+          POSTGRES_USER: scholaris
+          POSTGRES_PASSWORD: scholaris
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U scholaris -d scholaris_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      # Laravel for Go reads the default connection from DATABASE_URL; it does
+      # not assemble one from DB_HOST/DB_PORT/DB_DATABASE/DB_USERNAME.
+      DATABASE_URL: postgres://scholaris:scholaris@127.0.0.1:5432/scholaris_test?sslmode=disable
+      APP_ENV: testing
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27'
+          cache-dependency-path: apps/api/go.sum
+
+      - name: Build
+        working-directory: apps/api
+        run: go build ./...
+
+      - name: Vet
+        working-directory: apps/api
+        run: go vet ./...
+
+      - name: Test
+        working-directory: apps/api
+        run: go test ./... -count=1 -covermode=atomic -coverprofile=coverage.out
+
+      - name: Coverage summary
+        working-directory: apps/api
+        run: go tool cover -func=coverage.out | tail -n 1
+
+  mobile:
+    name: Mobile (Expo RN)
+    needs: detect
+    if: needs.detect.outputs.mobile == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.2'
+
+      - name: Install
+        run: bun install
+
+      - name: Lint
+        run: bun run lint:mobile
+
+      - name: Test
+        run: bun run test:mobile
