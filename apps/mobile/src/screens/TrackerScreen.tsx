@@ -12,6 +12,7 @@ import { useLanguage } from '../i18n/LanguageProvider';
 import { useAuthStore } from '../store/authStore';
 import { colors } from '../theme/tokens';
 import { formatDate } from '../utils/format';
+import { useDocumentMeta } from '../utils/useDocumentMeta';
 import type { RootStackParamList } from '../navigation/types';
 
 type Navigation = NativeStackNavigationProp<RootStackParamList>;
@@ -32,6 +33,8 @@ export function TrackerScreen() {
   const { locale } = useLanguage();
   const navigation = useNavigation<Navigation>();
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
+
+  useDocumentMeta({ title: t('tracker.title'), description: t('tracker.subtitle') });
 
   const { data, isLoading, isError, error, refetch, isFetching } = useApplications(
     { per_page: 100 },

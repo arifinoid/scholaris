@@ -11,6 +11,7 @@ import { useLanguage } from '../i18n/LanguageProvider';
 import { useAuthStore } from '../store/authStore';
 import { colors } from '../theme/tokens';
 import { formatDate } from '../utils/format';
+import { useDocumentMeta } from '../utils/useDocumentMeta';
 import type { RootStackParamList } from '../navigation/types';
 
 type Navigation = NativeStackNavigationProp<RootStackParamList>;
@@ -20,6 +21,11 @@ export function NotificationCenterScreen() {
   const { locale } = useLanguage();
   const navigation = useNavigation<Navigation>();
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
+
+  useDocumentMeta({
+    title: t('notifications.title'),
+    description: t('notifications.subtitle'),
+  });
 
   const { data, isLoading, isError, error, refetch, isFetching } = useNotifications(
     { per_page: 20 },

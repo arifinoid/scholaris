@@ -1,3 +1,5 @@
+import type { NavigatorScreenParams } from '@react-navigation/native';
+
 export type MainTabParamList = {
   Directory: undefined;
   Tracker: undefined;
@@ -6,7 +8,7 @@ export type MainTabParamList = {
 };
 
 export type RootStackParamList = {
-  Main: { screen?: keyof MainTabParamList } | undefined;
+  Main: NavigatorScreenParams<MainTabParamList>;
   Detail: { slug: string };
   ApplicationDetail: { id: number };
   Login: undefined;

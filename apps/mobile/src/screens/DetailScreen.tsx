@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { ShareIcon } from '@gluestack-ui/themed';
 import { useTranslation } from 'react-i18next';
 
 import {
@@ -22,10 +23,17 @@ import { useLanguage } from '../i18n/LanguageProvider';
 import { useAuthStore } from '../store/authStore';
 import { colors } from '../theme/tokens';
 import { formatDate, formatRelativeDeadline } from '../utils/format';
+import { shareScholarship } from '../utils/share';
+import { useDocumentMeta } from '../utils/useDocumentMeta';
 import type { RootStackParamList } from '../navigation/types';
 
 type DetailRoute = RouteProp<RootStackParamList, 'Detail'>;
 type Navigation = NativeStackNavigationProp<RootStackParamList>;
+
+const StyledShareIcon = ShareIcon as unknown as React.ComponentType<{
+  color?: string;
+  size?: number;
+}>;
 
 const statusTone: Record<ScholarshipStatus, BadgeTone> = {
   open: 'success',
@@ -53,6 +61,22 @@ export function DetailScreen() {
   const now = useNow();
 
   const { data: scholarship, isLoading, isError, error, refetch } = useScholarship(slug);
+
+  const detailTitle = scholarship?.name ?? t('detail.title');
+  const detailDescription = scholarship
+    ? [
+        scholarship.provider,
+        scholarship.country,
+        `${t('detail.deadline')}: ${
+          scholarship.deadline_at
+            ? formatDate(scholarship.deadline_at, locale)
+            : t('detail.no_deadline')
+        }`,
+      ]
+        .filter(Boolean)
+        .join(' · ')
+    : t('detail.title');
+  useDocumentMeta({ title: detailTitle, description: detailDescription });
 
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const createApplication = useCreateApplication();
@@ -117,6 +141,15 @@ export function DetailScreen() {
     );
   }
 
+  const onShare = () => {
+    if (!scholarship) return;
+    void shareScholarship({
+      slug: scholarship.slug,
+      name: scholarship.name,
+      url: scholarship.url,
+    });
+  };
+
   const sourceUrl = scholarship.url ?? scholarship.source?.url ?? '';
   const sourceName = scholarship.source?.name ?? scholarship.provider;
 
@@ -158,6 +191,15 @@ export function DetailScreen() {
             tone={statusTone[scholarship.status]}
             testID="detail-status"
           />
+          <Pressable
+            onPress={onShare}
+            testID="detail-share"
+            accessibilityRole="button"
+            accessibilityLabel={t('detail.share')}
+            style={styles.shareButton}
+          >
+            <StyledShareIcon color={colors.primary700} size={22} />
+          </Pressable>
         </View>
 
         {scholarship.stale_flag ? (
@@ -357,6 +399,9 @@ const styles = StyleSheet.create({
   },
   headerText: {
     flex: 1,
+  },
+  shareButton: {
+    padding: 4,
   },
   title: {
     fontSize: 22,

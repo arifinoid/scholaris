@@ -1,9 +1,15 @@
 import React from 'react';
 
-import { NavigationContainer, DefaultTheme, type Theme } from '@react-navigation/native';
+import {
+  NavigationContainer,
+  DefaultTheme,
+  type LinkingOptions,
+  type Theme,
+} from '@react-navigation/native';
 
 import { colors } from '../theme/tokens';
 import { RootNavigator } from './RootNavigator';
+import type { RootStackParamList } from './types';
 
 export const navigationTheme: Theme = {
   ...DefaultTheme,
@@ -19,12 +25,43 @@ export const navigationTheme: Theme = {
 };
 
 /**
+ * Deep-link configuration. On web React Navigation matches the path portion of
+ * the URL (`/scholarships/:slug`); on native the `scholaris://` scheme prefix is
+ * stripped before the same config is applied. The tab screens are mapped too
+ * so in-app navigation keeps a clean, shareable URL.
+ */
+export const linking: LinkingOptions<RootStackParamList> = {
+  prefixes: ['scholaris://'],
+  config: {
+    initialRouteName: 'Main',
+    screens: {
+      Main: {
+        screens: {
+          Directory: '',
+          Tracker: 'tracker',
+          Notifications: 'notifications',
+          Profile: 'profile',
+        },
+      },
+      Detail: 'scholarships/:slug',
+      ApplicationDetail: 'applications/:id',
+      Login: 'login',
+    },
+  },
+};
+
+/**
  * Navigation root. Kept separate from `App` so screens can be tested in
  * isolation with their own navigation container.
  */
 export function AppNavigator() {
   return (
-    <NavigationContainer theme={navigationTheme}>
+    <NavigationContainer
+      theme={navigationTheme}
+      linking={linking}
+      // Screen-level `useDocumentMeta` owns the document title on web.
+      documentTitle={{ enabled: false }}
+    >
       <RootNavigator />
     </NavigationContainer>
   );
