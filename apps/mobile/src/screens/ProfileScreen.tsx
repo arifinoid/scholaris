@@ -5,7 +5,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useTranslation } from 'react-i18next';
 
 import { Button, Card, Chip, Screen } from '../components';
-import { logoutRequest } from '../api/auth';
+import { logoutRequest, updateLocale } from '../api/auth';
 import { LOCALES } from '../i18n';
 import { useLanguage } from '../i18n/LanguageProvider';
 import { useAuthStore } from '../store/authStore';
@@ -81,7 +81,18 @@ export function ProfileScreen() {
                 label={t(item.labelKey)}
                 active={locale === item.code}
                 onPress={() => {
-                  void setLocale(item.code);
+                  void (async () => {
+                    await setLocale(item.code);
+                    // Keep the server-side preference in sync when signed in;
+                    // failures are ignored so the local choice still applies.
+                    if (isAuthenticated) {
+                      try {
+                        await updateLocale(item.code);
+                      } catch {
+                        // Best-effort: the locale is already persisted locally.
+                      }
+                    }
+                  })();
                 }}
                 testID={`language-${item.code}`}
               />

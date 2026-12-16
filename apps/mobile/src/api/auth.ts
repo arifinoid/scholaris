@@ -1,5 +1,39 @@
-import { apiRequest } from './client';
-import type { AuthSession } from './types';
+import { useQuery, type UseQueryResult } from '@tanstack/react-query';
+
+import { apiRequest, unwrapData } from './client';
+import type { AuthSession, AuthUser } from './types';
+
+export const authKeys = {
+  all: ['auth'] as const,
+  me: ['auth', 'me'] as const,
+};
+
+/** `GET /me` — the authenticated user profile. */
+export async function fetchMe(): Promise<AuthUser> {
+  const payload = await apiRequest<AuthUser | { data: AuthUser }>('/me');
+  return unwrapData(payload);
+}
+
+/**
+ * `PATCH /me` — persists the preferred locale server-side. The API returns
+ * the updated user resource.
+ */
+export async function updateLocale(locale: string): Promise<AuthUser> {
+  const payload = await apiRequest<AuthUser | { data: AuthUser }>('/me', {
+    method: 'PATCH',
+    body: { locale },
+  });
+  return unwrapData(payload);
+}
+
+/** Reactive profile query. Requires a bearer token; disabled for guests. */
+export function useMe(): UseQueryResult<AuthUser, Error> {
+  return useQuery({
+    queryKey: authKeys.me,
+    queryFn: fetchMe,
+    staleTime: 5 * 60_000,
+  });
+}
 
 /**
  * Email/password sign-in. Returns the user and the plaintext bearer token;
