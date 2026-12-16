@@ -143,6 +143,149 @@ func TestDispatchRemindersOnlyTakesDuePendingReminders(t *testing.T) {
 	})
 }
 
+func TestDispatchRemindersHonorsOptOutAndWithdrawal(t *testing.T) {
+	client := tests.New(t)
+	client.FreezeSecond()
+
+	queued := queuetest.New(client)
+
+	now := client.Now()
+	active := client.Create(factories.User, func(u *models.User) {
+		u.RemindersEnabled = true
+		u.ReminderOffsets = db.NewJSON([]int{48})
+	})
+	optedOut := client.Create(factories.User, func(u *models.User) {
+		u.RemindersEnabled = true
+		u.ReminderOffsets = db.NewJSON([]int{48})
+	})
+	withdrawn := client.Create(factories.User, func(u *models.User) {
+		u.RemindersEnabled = true
+		u.ReminderOffsets = db.NewJSON([]int{48})
+	})
+
+	deadline := now.Add(48 * time.Hour)
+	activeScholarship := createScholarship(t, client, "dispatch-active-scheme", deadline)
+	activeApplication := createApplication(t, client, &active, &activeScholarship)
+	optedOutScholarship := createScholarship(t, client, "dispatch-opted-out-scheme", deadline)
+	optedOutApplication := createApplication(t, client, &optedOut, &optedOutScholarship)
+	withdrawnScholarship := createScholarship(t, client, "dispatch-withdrawn-scheme", deadline)
+	withdrawnApplication := createApplication(t, client, &withdrawn, &withdrawnScholarship)
+
+	client.Attempt(jobs.GenerateReminders{}).AssertSucceeded()
+
+	// Both changes happen after the rows exist, which is the case dispatch has
+	// to catch: generation already ran, so the preference filters cannot help.
+	if err := model.Update(client.Context(), &optedOut, db.Values{"reminders_enabled": false}); err != nil {
+		t.Fatal(err)
+	}
+	if err := model.Update(client.Context(), &withdrawnApplication, db.Values{"status": string(models.ApplicationWithdrawn)}); err != nil {
+		t.Fatal(err)
+	}
+
+	client.Attempt(jobs.DispatchReminders{}).AssertSucceeded()
+
+	activeIDs := reminderIDs(remindersFor(t, client, activeApplication.ID))
+	optedOutIDs := reminderIDs(remindersFor(t, client, optedOutApplication.ID))
+	withdrawnIDs := reminderIDs(remindersFor(t, client, withdrawnApplication.ID))
+
+	if len(activeIDs) != 2 || len(optedOutIDs) != 2 || len(withdrawnIDs) != 2 {
+		t.Fatalf("expected 2 reminders per application, got %d active, %d opted out, %d withdrawn", len(activeIDs), len(optedOutIDs), len(withdrawnIDs))
+	}
+
+	queued.AssertNotPushed(func(job queuetest.Job[jobs.SendReminder]) bool {
+		return optedOutIDs[job.Job.ReminderID]
+	})
+	queued.AssertNotPushed(func(job queuetest.Job[jobs.SendReminder]) bool {
+		return withdrawnIDs[job.Job.ReminderID]
+	})
+	queued.AssertPushed(func(job queuetest.Job[jobs.SendReminder]) bool {
+		return activeIDs[job.Job.ReminderID]
+	})
+	queued.AssertPushedTimes[jobs.SendReminder](2)
+}
+
+func TestGenerateRemindersDropsRowsLeftByADeadlineOrOffsetChange(t *testing.T) {
+	client := tests.New(t)
+	client.FreezeSecond()
+
+	now := client.Now()
+	user := client.Create(factories.User, func(u *models.User) {
+		u.RemindersEnabled = true
+		u.ReminderOffsets = db.NewJSON([]int{48, 24})
+	})
+
+	deadline := now.Add(7 * 24 * time.Hour)
+	scholarship := createScholarship(t, client, "reconcile-scheme", deadline)
+	application := createApplication(t, client, &user, &scholarship)
+
+	client.Attempt(jobs.GenerateReminders{}).AssertSucceeded()
+
+	email := remindersFor(t, client, application.ID, models.ChannelEmail)
+	if len(email) != 2 {
+		t.Fatalf("expected 2 email reminders, got %d", len(email))
+	}
+
+	// The source corrects the deadline after the user tracked the scholarship.
+	moved := deadline.Add(10 * 24 * time.Hour)
+	if err := model.Update(client.Context(), &scholarship, db.Values{"deadline_at": moved}); err != nil {
+		t.Fatal(err)
+	}
+
+	client.Attempt(jobs.GenerateReminders{}).AssertSucceeded()
+
+	email = remindersFor(t, client, application.ID, models.ChannelEmail)
+	if len(email) != 2 {
+		t.Fatalf("expected 2 email reminders after the deadline moved, got %d", len(email))
+	}
+	for _, reminder := range email {
+		if reminder.TriggerAt.Equal(deadline.Add(-48*time.Hour)) ||
+			reminder.TriggerAt.Equal(deadline.Add(-24*time.Hour)) {
+			t.Fatalf("a reminder left over from the old deadline survived at %s", reminder.TriggerAt)
+		}
+	}
+
+	// The user then narrows their offsets; the removed ones must go with it.
+	if err := model.Update(client.Context(), &user, db.Values{"reminder_offsets": db.NewJSON([]int{24})}); err != nil {
+		t.Fatal(err)
+	}
+
+	client.Attempt(jobs.GenerateReminders{}).AssertSucceeded()
+
+	email = remindersFor(t, client, application.ID, models.ChannelEmail)
+	if len(email) != 1 {
+		t.Fatalf("expected 1 email reminder after the offsets narrowed, got %d", len(email))
+	}
+	if want := moved.Add(-24 * time.Hour); !email[0].TriggerAt.Equal(want) {
+		t.Fatalf("expected the remaining reminder at %s, got %s", want, email[0].TriggerAt)
+	}
+}
+
+func TestGenerateRemindersDoesNotDuplicateInAppWhenPushIsDisabled(t *testing.T) {
+	client := tests.New(t, laraveltest.Env(map[string]string{"EXPO_PUSH_ENABLED": "false"}))
+	client.FreezeSecond()
+
+	now := client.Now()
+	user := client.Create(factories.User, func(u *models.User) {
+		u.RemindersEnabled = true
+		u.ReminderOffsets = db.NewJSON([]int{48, 24})
+	})
+	createPushToken(t, client, user.ID, "expo-token-push-disabled", models.PlatformAndroid)
+
+	scholarship := createScholarship(t, client, "push-disabled-scheme", now.Add(7*24*time.Hour))
+	application := createApplication(t, client, &user, &scholarship)
+
+	client.Attempt(jobs.GenerateReminders{}).AssertSucceeded()
+
+	// The push channel falls back to an in-app notification, so generating both
+	// would post the same notification twice.
+	if count := reminderCount(t, client, application.ID, "channel", string(models.ChannelPush)); count != 0 {
+		t.Fatalf("expected no push reminders while push is disabled, got %d", count)
+	}
+	if count := reminderCount(t, client, application.ID, "channel", string(models.ChannelInApp)); count != 2 {
+		t.Fatalf("expected 2 in-app reminders, got %d", count)
+	}
+}
+
 func TestSendReminderDeliversEmailAndMarksTheRowSent(t *testing.T) {
 	client := tests.New(t)
 	client.FreezeSecond()
@@ -342,6 +485,31 @@ func createReminder(t *testing.T, client *laraveltest.Client, applicationID int6
 	}
 
 	return reminder
+}
+
+func remindersFor(t *testing.T, client *laraveltest.Client, applicationID int64, channel ...models.ReminderChannel) []models.Reminder {
+	t.Helper()
+
+	query := model.Query[models.Reminder]().WhereEq("user_application_id", applicationID)
+	if len(channel) == 1 {
+		query = query.WhereEq("channel", string(channel[0]))
+	}
+
+	reminders, err := query.Get(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return reminders
+}
+
+func reminderIDs(reminders []models.Reminder) map[int64]bool {
+	ids := make(map[int64]bool, len(reminders))
+	for _, reminder := range reminders {
+		ids[reminder.ID] = true
+	}
+
+	return ids
 }
 
 func reminderCount(t *testing.T, client *laraveltest.Client, applicationID int64, filters ...string) int {

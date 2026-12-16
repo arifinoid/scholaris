@@ -176,7 +176,19 @@ broken screen.
   deadline (after that day's run) got nothing. `commands/schedule_test.go` pins
   both expressions.
 - **Channels:** email (Laravel mailables, queued), push (Expo Push → FCM/APNs; web push VAPID), in-app (`Notification` table).
-- A push reminder row is generated only for a user who has a `PushToken`; with `EXPO_PUSH_ENABLED=false` a push reminder falls back to an in-app notification. Tokens Expo rejects (`DeviceNotRegistered`) are deleted.
+- A push reminder row is generated only for a user who has a `PushToken`, and
+  only while `EXPO_PUSH_ENABLED=true`; the push channel falls back to an in-app
+  notification, so generating both would post the same notification twice.
+  Tokens Expo rejects (`DeviceNotRegistered`) are deleted.
+- **Generation reconciles, it does not only insert.** Each run drops pending,
+  undispatched rows whose `trigger_at` is no longer one of the user's offsets
+  from the scholarship's current deadline, so a corrected deadline or a changed
+  preference does not leave reminders firing at the old times. Rows already
+  dispatched are never retracted.
+- **Dispatch re-checks the user's choices** rather than trusting generation: a
+  reminder is only queued while `users.reminders_enabled` is true and the
+  application is not `withdrawn`. A row created before the user opted out or
+  withdrew would otherwise still be delivered.
 - Retry with backoff + `error`/`attempts`; dead-letter after 3 tries. The job
   must declare that budget: `SendReminder.JobOptions()` returns
   `queue.Options{Tries: 3}`. The worker abandons a job once its reserved attempt
