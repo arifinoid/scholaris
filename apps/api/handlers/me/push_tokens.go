@@ -1,8 +1,6 @@
 package me
 
 import (
-	"database/sql"
-	"errors"
 	"net/http"
 	"time"
 
@@ -59,34 +57,21 @@ func PushTokenStore(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	existing, err := model.Query[models.PushToken]().
-		WhereEq("user_id", user.ID).
-		WhereEq("token", form.Token).
-		First(r)
-	if err == nil {
-		if existing.Platform != form.Platform {
-			if err := model.Update(r, &existing, db.Values{"platform": form.Platform}); err != nil {
-				return web.Fail(err)
-			}
-			existing.Platform = form.Platform
-		}
-
-		return web.JSON(map[string]any{"data": serializePushToken(&existing)})
-	}
-	if !errors.Is(err, sql.ErrNoRows) {
+	// The unique index on (user_id, token) makes this safe when two requests
+	// register the same token at once: the loser gets the winner's row.
+	token, created, err := model.UpdateOrCreate[models.PushToken](r,
+		db.Values{"user_id": user.ID, "token": form.Token},
+		db.Values{"platform": form.Platform},
+	)
+	if err != nil {
 		return web.Fail(err)
 	}
 
-	token := models.PushToken{
-		UserID:   user.ID,
-		Token:    form.Token,
-		Platform: form.Platform,
-	}
-	if err := model.Create(r, &token); err != nil {
-		return web.Fail(err)
+	if created {
+		return web.Created(map[string]any{"data": serializePushToken(&token)})
 	}
 
-	return web.Created(map[string]any{"data": serializePushToken(&token)})
+	return web.JSON(map[string]any{"data": serializePushToken(&token)})
 }
 
 // PushTokenIndex lists the signed-in user's stored push tokens.
