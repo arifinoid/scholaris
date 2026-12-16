@@ -82,6 +82,9 @@ func API(route *routing.Router, cfg *config.Config) {
 	admin.Post("/sources", adminhttp.SourcesStore)
 	admin.Put("/sources/{id}", adminhttp.SourcesUpdate)
 	admin.Delete("/sources/{id}", adminhttp.SourcesDestroy)
+	admin.Post("/sources/{id}/run", adminhttp.SourcesRun)
+
+	admin.Get("/scrape-runs", adminhttp.ScrapeRunsIndex)
 }
 
 func version(*web.Request) *web.Response {

@@ -47,10 +47,12 @@ type Scholarship struct {
 	EligibilitySummary *string           `json:"eligibility_summary"`
 	Benefits           *string           `json:"benefits"`
 	URL                *string           `json:"url"`
+	ExternalID         *string           `json:"external_id"`
 	SourceID           *int64            `json:"source_id"`
 	CreatedBy          *int64            `json:"created_by"`
 	VerifiedAt         *time.Time        `json:"verified_at"`
 	StaleFlag          bool              `json:"stale_flag" db:",default"`
+	LastScrapedAt      *time.Time        `json:"last_scraped_at"`
 	// SearchVector is a PostgreSQL generated tsvector maintained by the
 	// migration. It is not written through the ORM.
 	SearchVector string    `json:"-" db:"-"`

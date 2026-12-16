@@ -1,6 +1,6 @@
 # ROADMAP — Scholaris
 
-Version 0.2 · 2026-12-13 · Phases, not dates. Each phase has exit criteria.
+Version 0.3 · 2026-12-16 · Phases, not dates. Each phase has exit criteria.
 
 ## Phase 0 — Foundation (1–2 weeks)
 - Finalize PRD + tech spec + ADRs.
@@ -28,9 +28,19 @@ Version 0.2 · 2026-12-13 · Phases, not dates. Each phase has exit criteria.
 
 **Exit:** a user can save a scholarship, change status, mark documents, and upload files.
 
+## Carry-over from Phase 2 — File service & downloads
+- `GET /me/documents/{id}/download` (redirect or temporary URL) so an uploaded file
+  can be opened again. This is a real functional gap: files are stored and the
+  path is recorded, but nothing serves them back.
+- Define the file service behind one interface. Production object storage moves to
+  **Cloudflare R2** (free tier) or an equivalent S3-compatible provider; MinIO
+  stays for self-hosted staging.
+- Upload limit stays **10 MB**, mime `pdf|png|jpg|jpeg` (confirmed).
+
 ## Phase 3 — Scraping & Reminders (3–4 weeks)
 - Scraper: 3–5 priority sources, parsers + health check + upsert.
-- Admin: scrape run log, stale/verify actions.
+- Admin API: scrape run log, stale/verify actions. The admin **UI** is deferred to
+  Phase 5, so every earlier phase ships API-first.
 - Reminder engine: scheduled generation + queued email worker; H-30/H-7/H-1 rules.
 - Mobile/web: reminder settings, in-app notification center.
 
@@ -41,10 +51,21 @@ Version 0.2 · 2026-12-13 · Phases, not dates. Each phase has exit criteria.
 - Web build (`react-native-web`) + basic SEO + share links.
 - Bookmarks/share, full-text search, correction reports + moderation.
 - Basic analytics, crash reporting (Sentry).
+- **Rate limiting** on auth + write endpoints — this is the second-to-last phase,
+  right before the admin UI.
 
 **Exit:** push reaches Android/iOS/web; web links are shareable; reports enter the moderation queue.
 
-## Phase 5 — Growth (ongoing)
+## Phase 5 — Admin UI (last build phase)
+- Role-gated admin screens inside the same app: scholarship/source CRUD, scrape run
+  log, verify/stale actions, correction report moderation.
+- Deferred deliberately so phases 1–4 stay API-first and the mobile app is never
+  blocked on an admin surface.
+
+**Exit:** an admin can run a scrape, review its log, and moderate reports without
+touching the API by hand.
+
+## Phase 6 — Growth (ongoing)
 - Telegram/WhatsApp reminder bot.
 - Statistics dashboard.
 - AI-assisted document completeness check.
@@ -60,6 +81,7 @@ Version 0.2 · 2026-12-13 · Phases, not dates. Each phase has exit criteria.
 ## Rough Milestones
 | Milestone | Criteria |
 |---|---|
-| M1 Internal alpha | Directory + detail + auth + admin CRUD |
+| M1 Internal alpha | Directory + detail + auth + admin CRUD API |
 | M2 Private beta | Tracker + documents + email reminders |
 | M3 Public launch | Scrape 10+ sources, push, web, 30+ scholarships |
+| M4 Admin-ready | Admin UI: CRUD, scrape log, moderation |

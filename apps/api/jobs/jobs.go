@@ -5,4 +5,6 @@ var All = []any{
 	GenerateReminders{},
 	DispatchReminders{},
 	SendReminder{},
+	ScrapeSource{},
+	DispatchScrapers{},
 }

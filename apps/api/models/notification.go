@@ -7,6 +7,7 @@ type NotificationKind string
 
 const (
 	NotificationDeadline NotificationKind = "deadline"
+	NotificationScraper  NotificationKind = "scraper"
 )
 
 // Notification is an in-app message shown to a user.

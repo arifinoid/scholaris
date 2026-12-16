@@ -65,13 +65,20 @@ Root `package.json` with `"workspaces": ["apps/*", "packages/*"]`, managed by **
 
 ```
 Source
-  id, name, url, country, scraper_key, health_status, last_scraped_at, is_active
+  id, name, url, country, scraper_key, health_status, last_scraped_at,
+  scrape_interval_minutes, is_active
 
 Scholarship
   id, slug, name, provider, country, level, funding,
   status (draft|open|closed|announced), deadline_at, announced_at,
   duration, language, eligibility_summary, benefits, url, source_id,
-  created_by, verified_at, stale_flag, search_vector, timestamps
+  external_id, created_by, verified_at, stale_flag, last_scraped_at,
+  search_vector, timestamps
+
+ScrapeRun
+  id, source_id, status (pending|running|success|failed), started_at,
+  finished_at, duration_ms, fetched_count, created_count, updated_count,
+  skipped_count, error, timestamps
 
 DocumentRequirement
   id, scholarship_id, name, is_required, description, sort_order
@@ -101,7 +108,8 @@ Notification
   id, user_id, kind, title, body, read_at, created_at
 
 Reminder
-  id, user_application_id, trigger_at, channel, status, sent_at, error, attempts
+  id, user_application_id, trigger_at, channel, status, sent_at,
+  dispatched_at, error, attempts
 
 CorrectionReport
   id, user_id, scholarship_id, field, message, status, reviewed_by
@@ -135,13 +143,14 @@ Admin (role `admin`, role-gated UI inside the same app):
 
 ## 6. Scraping Design
 
-- **Per-source adapter** (`app/scraper/sources/<key>`): fetch → parse (HTML selectors / JSON-LD / meta) → normalize → upsert.
-- **Schedule:** a Laravel scheduled command runs per-source cadence (hourly popular, daily the rest) and dispatches queued jobs with a per-source concurrency limit + politeness delay.
-- **Normalize:** map to the `Scholarship` schema; extract deadline (with timezone), documents, steps; keep a raw snapshot for diffing.
-- **Health check:** expected fields + count sanity; on failure set `health_status=degraded` and skip writes.
-- **Stale detection:** source no longer lists a scholarship, or deadline passed with no update → `stale_flag=true` + admin notification.
-- **Admin override:** any scraped field is editable; edits are protected from blind overwrite (diff + confirm).
-- **Observability:** `scrape_run` log (source, started, fetched, upserted, errors) shown in admin.
+- **Per-source adapter** (`app/scraper/sources/<key>`): fetch → parse (HTML via `golang.org/x/net/html`) → sanity check → upsert. Adapters register in `sources.All` under their `scraper_key`.
+- **Schedule:** `DispatchScrapers` runs hourly and dispatches one `ScrapeSource` queued job per active source whose `scrape_interval_minutes` has elapsed (default 1440, popular sources 60).
+- **Normalize:** map to the `Scholarship` schema. A scraped row is created as `draft` — scraping never publishes. A change is detected by comparing the parsed values with the stored row, so no raw snapshot is kept.
+- **Protected overwrite:** a row with `verified_at` set was curated by an admin; a scrape refreshes only `last_scraped_at` and never writes its content fields.
+- **Health check:** each adapter validates its own items (at least one item, each with a name and a country). On failure the run is `failed`, `health_status = degraded`, and no writes happen. A fetch error or non-2xx sets `health_status = down`.
+- **Stale detection:** after a successful run, any of the source's rows the run did not touch gets `stale_flag = true`; the run's `meta.stale_count` reports how many.
+- **Admin override:** any scraped field stays editable through the admin API.
+- **Observability + alerting:** `scrape_runs` records status, start/finish, `duration_ms`, and fetched/created/updated/skipped counts; `GET /admin/scrape-runs` lists it. A `down` or `degraded` source inserts a `scraper` notification for every admin.
 
 ## 7. Reminder / Notification
 
@@ -157,7 +166,7 @@ Admin (role `admin`, role-gated UI inside the same app):
 - Google login via Laravel's social login support.
 - Roles stored on `User`; admin actions guarded by an ability/authorization check.
 - Rate limiting on auth + write endpoints; CORS allowlist for the web origin.
-- Uploads: mime/size validation, private bucket, random object keys; optional AV hook.
+- Uploads: **max 10 MB**, mime `pdf|png|jpg|jpeg`; private bucket, random object keys; optional AV hook.
 - Secrets via env / NixOS secrets; never committed.
 
 ## 9. i18n
@@ -192,7 +201,7 @@ Admin (role `admin`, role-gated UI inside the same app):
 |---|---|---|
 | Backend framework | **Laravel for Go** | official Laravel framework; full-stack out of the box |
 | Search | **Postgres `tsvector`** | free, enough for MVP, zero extra ops |
-| File storage | **MinIO on VPS** | free, S3-compatible, self-hosted |
+| File storage | **Cloudflare R2** (prod) + MinIO (staging) | S3-compatible; R2 free tier avoids egress fees, MinIO keeps self-hosted staging |
 | Queue | **Database driver** | free, no Redis |
 | Push mobile | **Expo Push (free tier)** | free, fast, no self-hosted push server |
 | Push web | **Web push VAPID** | free, self-hosted |
