@@ -149,6 +149,12 @@ Admin (role `admin`, role-gated UI inside the same app):
 
 **Conventions:** lists `{ data, meta }`; errors `{ message, errors }`; UTC ISO-8601 datetimes; token guard returns `401 { message }`.
 
+**One contract, two artifacts.** `apps/mobile/src/api/types.ts` is hand-maintained
+from this section. A handler DTO change must update it in the same commit: the Go
+feature tests pin the response shape (`AssertExactJSONStructure`), but nothing pins
+the client types, so an otherwise green field rename still lands as a silently
+broken screen.
+
 ## 6. Scraping Design
 
 - **Per-source adapter** (`app/scraper/sources/<key>`): fetch → parse (HTML via `golang.org/x/net/html`) → sanity check → upsert. Adapters register in `sources.All` under their `scraper_key`.
