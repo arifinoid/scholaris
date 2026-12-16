@@ -10,6 +10,7 @@ import (
 	adminhttp "app/handlers/admin"
 	authhttp "app/handlers/auth"
 	"app/handlers/health"
+	mehttp "app/handlers/me"
 	"app/handlers/meta"
 	"app/handlers/scholarships"
 	"app/middleware"
@@ -27,6 +28,24 @@ func API(route *routing.Router, cfg *config.Config) {
 	route.Post("/auth/logout", authhttp.Logout).Middleware(auth.Via(authhttp.BearerToken))
 	route.Get("/auth/google", authhttp.Google)
 	route.Get("/auth/google/callback", authhttp.GoogleCallback)
+
+	me := route.Prefix("/me").
+		Middleware(auth.Via(authhttp.BearerToken), web.MiddlewareFunc(middleware.RequireAuth))
+
+	me.Get("/", mehttp.ProfileShow)
+	me.Patch("/", mehttp.ProfileUpdate)
+
+	me.Get("/applications", mehttp.ApplicationIndex)
+	me.Post("/applications", mehttp.ApplicationStore)
+	me.Get("/applications/{id}", mehttp.ApplicationShow)
+	me.Patch("/applications/{id}", mehttp.ApplicationUpdate)
+	me.Delete("/applications/{id}", mehttp.ApplicationDestroy)
+	me.Get("/applications/{id}/documents", mehttp.ApplicationDocuments)
+
+	me.Get("/documents/{id}", mehttp.DocumentShow)
+	me.Patch("/documents/{id}", mehttp.DocumentUpdate)
+	me.Post("/documents/{id}/upload", mehttp.DocumentUpload)
+	me.Delete("/documents/{id}/upload", mehttp.DocumentUploadDestroy)
 
 	admin := route.Prefix("/admin").
 		Middleware(auth.Via(authhttp.BearerToken), web.MiddlewareFunc(middleware.RequireAdmin))

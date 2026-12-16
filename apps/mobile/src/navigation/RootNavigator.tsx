@@ -4,6 +4,7 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 
 import { RootStackParamList } from './types';
 import { MainTabs } from './MainTabs';
+import { ApplicationDetailScreen } from '../screens/ApplicationDetailScreen';
 import { DetailScreen } from '../screens/DetailScreen';
 import { LoginScreen } from '../screens/LoginScreen';
 
@@ -14,6 +15,11 @@ export function RootNavigator() {
     <Stack.Navigator screenOptions={{ headerShown: false }}>
       <Stack.Screen name="Main" component={MainTabs} />
       <Stack.Screen name="Detail" component={DetailScreen} options={{ headerShown: true }} />
+      <Stack.Screen
+        name="ApplicationDetail"
+        component={ApplicationDetailScreen}
+        options={{ headerShown: true }}
+      />
       <Stack.Screen
         name="Login"
         component={LoginScreen}

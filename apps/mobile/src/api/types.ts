@@ -21,7 +21,7 @@ export interface Source {
   url: string;
   country: string;
   health_status: SourceHealthStatus;
-  last_scraped_at: string | null;
+  last_scraped_at?: string | null;
   /** Present on list rows (full Source); omitted by the detail payload. */
   scraper_key?: string;
   is_active?: boolean;
@@ -110,6 +110,117 @@ export interface ScholarshipListParams {
   per_page?: number;
 }
 
+/** Lifecycle of a user's application to a scholarship. */
+export type ApplicationStatus =
+  | 'researching'
+  | 'documents'
+  | 'ready'
+  | 'submitted'
+  | 'interview'
+  | 'accepted'
+  | 'rejected'
+  | 'withdrawn';
+
+/** State of a single required document inside an application. */
+export type DocumentStatus = 'missing' | 'draft' | 'ready' | 'uploaded';
+
+/** Per-application document counters, derived server-side. */
+export interface ApplicationProgress {
+  total: number;
+  ready: number;
+  uploaded: number;
+  missing: number;
+  draft: number;
+}
+
+/** A document requirement joined with the user's progress for one application. */
+export interface ApplicationDocument {
+  id: number;
+  document_id: number;
+  name: string;
+  is_required: boolean;
+  description: string | null;
+  status: DocumentStatus;
+  file_path: string | null;
+  note: string | null;
+  updated_at: string;
+}
+
+/**
+ * Compact scholarship payload embedded in application resources. It omits the
+ * full scholarship detail collections (documents, steps, timeline).
+ */
+export interface ScholarshipSummary {
+  id: number;
+  slug: string;
+  name: string;
+  provider: string;
+  country: string;
+  level: ScholarshipLevel;
+  funding: Funding;
+  status: ScholarshipStatus;
+  deadline_at: string | null;
+  url: string | null;
+  source: Source | null;
+}
+
+/** A tracked application. List rows omit `documents`; the detail includes it. */
+export interface UserApplication {
+  id: number;
+  status: ApplicationStatus;
+  current_step: number | null;
+  notes: string | null;
+  applied_at: string | null;
+  created_at: string;
+  updated_at: string;
+  scholarship: ScholarshipSummary;
+  progress: ApplicationProgress;
+  documents?: ApplicationDocument[];
+}
+
+export interface ApplicationListMeta {
+  current_page: number;
+  from: number | null;
+  to: number | null;
+  per_page: number;
+  last_page: number;
+  total: number;
+}
+
+export interface PaginatedApplications {
+  data: UserApplication[];
+  meta: ApplicationListMeta;
+}
+
+export interface ApplicationListParams {
+  page?: number;
+  per_page?: number;
+}
+
+/** `POST /me/applications` body. */
+export interface CreateApplicationInput {
+  scholarship_id: number;
+  status?: ApplicationStatus;
+  notes?: string;
+}
+
+/** `PATCH /me/applications/{id}` body; only sent fields are written. */
+export interface UpdateApplicationInput {
+  status?: ApplicationStatus;
+  current_step?: number | null;
+  notes?: string | null;
+  applied_at?: string | null;
+}
+
+/** `PATCH /me/documents/{id}` body. */
+export interface UpdateDocumentInput {
+  status?: DocumentStatus;
+  note?: string | null;
+}
+
+/** A picked file: a web `File` or a native `{ uri, name, type }` descriptor. */
+export type UploadDocumentFile = File | { uri: string; name: string; type?: string };
+
 /** Options returned by `GET /meta/filters`. */
 export interface ScholarshipFilters {
   countries: string[];
@@ -122,6 +233,8 @@ export interface AuthUser {
   name: string;
   email: string;
   role: 'user' | 'admin';
+  /** Preferred UI locale returned by `GET /me`; absent on login responses. */
+  locale?: string;
 }
 
 export interface AuthSession {

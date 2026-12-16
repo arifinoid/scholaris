@@ -7,6 +7,7 @@ export type MainTabParamList = {
 export type RootStackParamList = {
   Main: { screen?: keyof MainTabParamList } | undefined;
   Detail: { slug: string };
+  ApplicationDetail: { id: number };
   Login: undefined;
 };
 

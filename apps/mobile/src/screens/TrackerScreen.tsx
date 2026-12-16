@@ -5,10 +5,11 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useTranslation } from 'react-i18next';
 
 import { Button, Card, EmptyState, Screen, StatusBadge, type BadgeTone } from '../components';
+import { ApiError } from '../api/client';
 import { useApplications } from '../api/applications';
-import { useScholarships } from '../api/scholarships';
-import type { ApplicationStatus, UserApplication } from '../data/applications';
+import type { ApplicationStatus } from '../api/types';
 import { useLanguage } from '../i18n/LanguageProvider';
+import { useAuthStore } from '../store/authStore';
 import { colors } from '../theme/tokens';
 import { formatDate } from '../utils/format';
 import type { RootStackParamList } from '../navigation/types';
@@ -30,24 +31,39 @@ export function TrackerScreen() {
   const { t } = useTranslation();
   const { locale } = useLanguage();
   const navigation = useNavigation<Navigation>();
+  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
 
-  const { data: applications, isLoading } = useApplications();
-  const { data: scholarships } = useScholarships({ sort: 'deadline' });
-
-  const bySlug = new Map(
-    (scholarships?.pages ?? []).flatMap((page) => page.data).map((item) => [item.slug, item]),
+  const { data, isLoading, isError, error, refetch, isFetching } = useApplications(
+    { per_page: 100 },
+    { enabled: isAuthenticated },
   );
 
-  const rows: Array<{ application: UserApplication; scholarshipName: string; slug: string }> = (
-    applications ?? []
-  ).map((application) => {
-    const scholarship = bySlug.get(application.scholarshipSlug);
-    return {
-      application,
-      scholarshipName: scholarship?.name ?? application.scholarshipSlug,
-      slug: application.scholarshipSlug,
-    };
-  });
+  const applications = data?.data ?? [];
+
+  if (!isAuthenticated) {
+    return (
+      <Screen>
+        <View style={styles.header}>
+          <Text style={styles.title}>{t('tracker.title')}</Text>
+          <Text style={styles.subtitle}>{t('tracker.subtitle')}</Text>
+        </View>
+        <EmptyState
+          title={t('tracker.guest_title')}
+          hint={t('tracker.guest_hint')}
+          testID="tracker-guest"
+        />
+        <View style={styles.centerAction}>
+          <Button
+            label={t('tracker.login')}
+            onPress={() => navigation.navigate('Login')}
+            testID="tracker-login"
+          />
+        </View>
+      </Screen>
+    );
+  }
+
+  const isNotFound = isError && error instanceof ApiError && error.isNotFound;
 
   return (
     <Screen>
@@ -57,52 +73,77 @@ export function TrackerScreen() {
       </View>
 
       <FlatList
-        data={rows}
-        keyExtractor={(item) => item.application.id}
+        data={applications}
+        keyExtractor={(item) => String(item.id)}
         contentContainerStyle={styles.listContent}
+        refreshing={isFetching && !isLoading}
+        onRefresh={() => {
+          void refetch();
+        }}
         ListEmptyComponent={
           isLoading ? (
-            <EmptyState title={t('common.loading')} />
+            <EmptyState title={t('common.loading')} testID="tracker-loading" />
+          ) : isError ? (
+            <View>
+              <EmptyState
+                title={t('common.error')}
+                hint={isNotFound ? t('application_detail.not_found_hint') : t('detail.error_hint')}
+                testID="tracker-error"
+              />
+              <View style={styles.centerAction}>
+                <Button
+                  label={t('common.retry')}
+                  variant="outline"
+                  onPress={() => {
+                    void refetch();
+                  }}
+                  testID="tracker-retry"
+                />
+              </View>
+            </View>
           ) : (
-            <EmptyState title={t('tracker.empty')} hint={t('tracker.empty_hint')} />
+            <EmptyState
+              title={t('tracker.empty')}
+              hint={t('tracker.empty_hint')}
+              testID="tracker-empty"
+            />
           )
         }
         renderItem={({ item }) => {
-          const { application } = item;
-          const statuses = Object.values(application.documentStatuses);
-          const ready = statuses.filter((s) => s === 'ready' || s === 'uploaded').length;
+          const { progress } = item;
+          const ready = progress.ready + progress.uploaded;
           return (
             <Card
-              onPress={() => navigation.navigate('Detail', { slug: item.slug })}
+              onPress={() => navigation.navigate('ApplicationDetail', { id: item.id })}
               style={styles.card}
-              testID={`application-${item.slug}`}
+              testID={`application-${item.id}`}
             >
               <View style={styles.cardHeader}>
-                <Text style={styles.cardTitle}>{item.scholarshipName}</Text>
+                <Text style={styles.cardTitle}>{item.scholarship.name}</Text>
                 <StatusBadge
-                  label={t(`tracker.status_${application.status}`)}
-                  tone={statusTone[application.status]}
+                  label={t(`tracker.status_${item.status}`)}
+                  tone={statusTone[item.status]}
                 />
               </View>
               <Text style={styles.progress}>
                 {t('tracker.progress')}:{' '}
-                {t('tracker.documents_ready', { ready, total: statuses.length })}
+                {t('tracker.documents_ready', { ready, total: progress.total })}
               </Text>
-              {application.appliedAt ? (
+              {item.applied_at ? (
                 <Text style={styles.meta}>
-                  {t('tracker.applied_at')}: {formatDate(application.appliedAt, locale)}
+                  {t('tracker.applied_at')}: {formatDate(item.applied_at, locale)}
                 </Text>
               ) : null}
-              {application.notes ? (
+              {item.notes ? (
                 <Text style={styles.notes}>
-                  {t('tracker.notes')}: {application.notes}
+                  {t('tracker.notes')}: {item.notes}
                 </Text>
               ) : null}
             </Card>
           );
         }}
         ListFooterComponent={
-          rows.length ? (
+          applications.length ? (
             <View style={styles.footer}>
               <Button
                 label={t('tracker.add_first')}
@@ -169,6 +210,10 @@ const styles = StyleSheet.create({
     color: colors.textLight500,
   },
   footer: {
+    marginTop: 8,
+  },
+  centerAction: {
+    alignSelf: 'center',
     marginTop: 8,
   },
 });

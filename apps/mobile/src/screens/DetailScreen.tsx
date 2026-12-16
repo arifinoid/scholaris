@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useRoute, type RouteProp } from '@react-navigation/native';
+import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useTranslation } from 'react-i18next';
 
 import {
@@ -15,13 +16,16 @@ import {
 } from '../components';
 import { ApiError } from '../api/client';
 import { parseBenefits, useScholarship } from '../api/scholarships';
+import { useCreateApplication } from '../api/applications';
 import type { ScholarshipStatus } from '../api/types';
 import { useLanguage } from '../i18n/LanguageProvider';
+import { useAuthStore } from '../store/authStore';
 import { colors } from '../theme/tokens';
 import { formatDate, formatRelativeDeadline } from '../utils/format';
 import type { RootStackParamList } from '../navigation/types';
 
 type DetailRoute = RouteProp<RootStackParamList, 'Detail'>;
+type Navigation = NativeStackNavigationProp<RootStackParamList>;
 
 const statusTone: Record<ScholarshipStatus, BadgeTone> = {
   open: 'success',
@@ -45,9 +49,15 @@ export function DetailScreen() {
   const { locale } = useLanguage();
   const route = useRoute<DetailRoute>();
   const { slug } = route.params;
+  const navigation = useNavigation<Navigation>();
   const now = useNow();
 
   const { data: scholarship, isLoading, isError, error, refetch } = useScholarship(slug);
+
+  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
+  const createApplication = useCreateApplication();
+  const [notice, setNotice] = useState<string | undefined>(undefined);
+  const [saved, setSaved] = useState(false);
 
   const isNotFound = isError && error instanceof ApiError && error.isNotFound;
 
@@ -110,6 +120,31 @@ export function DetailScreen() {
   const sourceUrl = scholarship.url ?? scholarship.source?.url ?? '';
   const sourceName = scholarship.source?.name ?? scholarship.provider;
 
+  const onSaveToTracker = () => {
+    if (!scholarship) return;
+    if (!isAuthenticated) {
+      navigation.navigate('Login');
+      return;
+    }
+    setNotice(undefined);
+    createApplication.mutate(
+      { scholarship_id: scholarship.id },
+      {
+        onSuccess: () => {
+          setSaved(true);
+          setNotice(t('detail.saved_to_tracker'));
+        },
+        onError: (err) => {
+          if (err instanceof ApiError && err.status === 409) {
+            setNotice(t('detail.already_tracking'));
+            return;
+          }
+          setNotice(err instanceof ApiError ? err.message : t('detail.save_error'));
+        },
+      },
+    );
+  };
+
   return (
     <Screen>
       <ScrollView contentContainerStyle={styles.content}>
@@ -130,6 +165,28 @@ export function DetailScreen() {
             {t('detail.stale_notice')}
           </Text>
         ) : null}
+
+        <Card style={styles.card} testID="detail-tracker">
+          <Button
+            label={
+              saved
+                ? t('detail.saved')
+                : createApplication.isPending
+                  ? t('application_detail.saving')
+                  : t('detail.save_to_tracker')
+            }
+            block
+            loading={createApplication.isPending}
+            disabled={saved || createApplication.isPending}
+            onPress={onSaveToTracker}
+            testID="detail-save-tracker"
+          />
+          {notice ? (
+            <Text style={styles.notice} testID="detail-tracker-notice">
+              {notice}
+            </Text>
+          ) : null}
+        </Card>
 
         <Card style={styles.card} testID="detail-meta">
           <Text style={styles.label}>{t('detail.deadline')}</Text>
@@ -319,6 +376,12 @@ const styles = StyleSheet.create({
     color: colors.warning800,
     fontSize: 13,
     overflow: 'hidden',
+  },
+  notice: {
+    marginTop: 8,
+    fontSize: 13,
+    color: colors.success700,
+    textAlign: 'center',
   },
   card: {
     marginBottom: 8,
