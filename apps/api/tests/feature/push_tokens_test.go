@@ -1,0 +1,113 @@
+package feature_test
+
+import (
+	"net/http"
+	"strings"
+	"testing"
+
+	"app/database/factories"
+	"app/tests"
+)
+
+func TestPushTokenRoutesRequireAToken(t *testing.T) {
+	client := tests.New(t)
+
+	client.GetJSON("/api/v1/me/push-tokens").AssertUnauthorized()
+	client.PostJSON("/api/v1/me/push-tokens", map[string]any{
+		"token":    "expo-token-12345",
+		"platform": "ios",
+	}).AssertUnauthorized()
+	client.DeleteJSON("/api/v1/me/push-tokens", map[string]any{
+		"token": "expo-token-12345",
+	}).AssertUnauthorized()
+}
+
+func TestUsersCanRegisterListAndUnregisterTheirOwnPushTokens(t *testing.T) {
+	client := tests.New(t)
+
+	user := client.Create(factories.User)
+	other := client.Create(factories.User)
+	userToken := loginToken(t, client, user.Email)
+	otherToken := loginToken(t, client, other.Email)
+
+	client.WithToken(userToken).PostJSON("/api/v1/me/push-tokens", map[string]any{
+		"token":    "expo-token-12345",
+		"platform": "ios",
+	}).AssertCreated().
+		AssertJSONPath("data.token", "expo-token-12345").
+		AssertJSONPath("data.platform", "ios")
+
+	// Registering the same token again does not create a duplicate, and it
+	// refreshes the platform the token is stored with.
+	client.WithToken(userToken).PostJSON("/api/v1/me/push-tokens", map[string]any{
+		"token":    "expo-token-12345",
+		"platform": "android",
+	}).AssertOK().AssertJSONPath("data.platform", "android")
+
+	client.AssertDatabaseCount("push_tokens", 1)
+
+	client.WithToken(userToken).PostJSON("/api/v1/me/push-tokens", map[string]any{
+		"token":    "expo-token-67890",
+		"platform": "web",
+	}).AssertCreated()
+
+	client.WithToken(userToken).GetJSON("/api/v1/me/push-tokens").
+		AssertOK().
+		AssertJSONCount("data", 2)
+
+	client.WithToken(otherToken).GetJSON("/api/v1/me/push-tokens").
+		AssertOK().
+		AssertJSONCount("data", 0)
+
+	// Another user cannot unregister a token they do not own.
+	client.WithToken(otherToken).DeleteJSON("/api/v1/me/push-tokens", map[string]any{
+		"token": "expo-token-12345",
+	}).AssertNotFound()
+
+	// An unknown token is a 404.
+	client.WithToken(userToken).DeleteJSON("/api/v1/me/push-tokens", map[string]any{
+		"token": "missing-token-999",
+	}).AssertNotFound()
+
+	client.WithToken(userToken).DeleteJSON("/api/v1/me/push-tokens", map[string]any{
+		"token": "expo-token-12345",
+	}).AssertNoContent()
+
+	client.AssertDatabaseCount("push_tokens", 1)
+	client.AssertDatabaseMissing("push_tokens", map[string]any{"token": "expo-token-12345"})
+}
+
+func TestPushTokenRegistrationValidatesThePayload(t *testing.T) {
+	client := tests.New(t)
+
+	user := client.Create(factories.User)
+	client = client.WithToken(loginToken(t, client, user.Email))
+
+	client.PostJSON("/api/v1/me/push-tokens", map[string]any{
+		"token":    "short",
+		"platform": "ios",
+	}).AssertStatus(http.StatusUnprocessableEntity)
+
+	client.PostJSON("/api/v1/me/push-tokens", map[string]any{
+		"token":    strings.Repeat("x", 501),
+		"platform": "ios",
+	}).AssertStatus(http.StatusUnprocessableEntity)
+
+	client.PostJSON("/api/v1/me/push-tokens", map[string]any{
+		"token":    "expo-token-12345",
+		"platform": "desktop",
+	}).AssertStatus(http.StatusUnprocessableEntity)
+
+	client.PostJSON("/api/v1/me/push-tokens", map[string]any{
+		"platform": "ios",
+	}).AssertStatus(http.StatusUnprocessableEntity)
+
+	client.PostJSON("/api/v1/me/push-tokens", map[string]any{
+		"token": "expo-token-12345",
+	}).AssertStatus(http.StatusUnprocessableEntity)
+
+	client.DeleteJSON("/api/v1/me/push-tokens", map[string]any{}).
+		AssertStatus(http.StatusUnprocessableEntity)
+
+	client.AssertDatabaseEmpty("push_tokens")
+}

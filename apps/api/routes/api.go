@@ -56,6 +56,10 @@ func API(route *routing.Router, cfg *config.Config) {
 	me.Get("/notifications", mehttp.NotificationIndex)
 	meWrites.Post("/notifications/{id}/read", mehttp.NotificationRead)
 
+	me.Get("/push-tokens", mehttp.PushTokenIndex)
+	meWrites.Post("/push-tokens", mehttp.PushTokenStore)
+	meWrites.Delete("/push-tokens", mehttp.PushTokenDestroy)
+
 	admin := route.Prefix("/admin").
 		Middleware(auth.Via(authhttp.BearerToken), web.MiddlewareFunc(middleware.RequireAdmin), throttle(120, "admin"))
 

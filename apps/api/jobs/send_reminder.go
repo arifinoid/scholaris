@@ -13,6 +13,8 @@ import (
 
 	"app/mails"
 	"app/models"
+	"app/push"
+	"app/services"
 )
 
 // maxReminderAttempts is how many delivery attempts a reminder gets before it
@@ -77,6 +79,9 @@ func (j SendReminder) Handle(ctx context.Context) error {
 }
 
 func deliverReminder(ctx context.Context, reminder *models.Reminder, application *models.UserApplication, user *models.User, scholarship *models.Scholarship) error {
+	title := mails.ReminderTitle(*scholarship, scholarship.DeadlineAt, reminder.TriggerAt)
+	body := mails.ReminderBody(*scholarship)
+
 	switch reminder.Channel {
 	case models.ChannelEmail:
 		return mail.Send(ctx, mails.DeadlineReminder{
@@ -85,13 +90,31 @@ func deliverReminder(ctx context.Context, reminder *models.Reminder, application
 			Application: *application,
 		})
 	case models.ChannelInApp:
-		return model.Create(ctx, &models.Notification{
-			UserID: user.ID,
-			Kind:   string(models.NotificationDeadline),
-			Title:  mails.ReminderTitle(*scholarship, scholarship.DeadlineAt, reminder.TriggerAt),
-			Body:   mails.ReminderBody(*scholarship),
-		})
+		return createInAppNotification(ctx, user, title, body)
+	case models.ChannelPush:
+		// When push is disabled (local development, tests, or a missing Expo
+		// configuration) fall back to an in-app notification so the reminder is
+		// not silently lost.
+		if !services.From(ctx).ExpoPushEnabled {
+			return createInAppNotification(ctx, user, title, body)
+		}
+
+		return push.Send(ctx, []int64{user.ID}, title, body, reminderURL(application))
 	default:
 		return fmt.Errorf("reminders: unsupported channel %q", reminder.Channel)
 	}
+}
+
+func createInAppNotification(ctx context.Context, user *models.User, title, body string) error {
+	return model.Create(ctx, &models.Notification{
+		UserID: user.ID,
+		Kind:   string(models.NotificationDeadline),
+		Title:  title,
+		Body:   body,
+	})
+}
+
+// reminderURL is the deep link the push notification opens.
+func reminderURL(application *models.UserApplication) string {
+	return fmt.Sprintf("/applications/%d", application.ID)
 }

@@ -90,7 +90,8 @@ TimelineEvent
   id, scholarship_id, event_date, label, description, source_id
 
 User
-  id, name, email, password, remember_token, google_id, locale, role (user|admin), timestamps
+  id, name, email, password, remember_token, google_id, locale, role (user|admin),
+  reminders_enabled, reminder_offsets, timestamps
 
 PersonalAccessToken
   id, user_id, token_hash, name, abilities, last_used_at, expires_at
@@ -113,6 +114,10 @@ Reminder
 
 CorrectionReport
   id, user_id, scholarship_id, field, message, status, reviewed_by
+
+PushToken
+  id, user_id, token, platform (ios|android|web), timestamps
+  unique(user_id, token)
 ```
 
 Migrations via `database/migrations`; seed via `database/seeders`; factories in `database/factories`.
@@ -132,6 +137,8 @@ Authed (user, Bearer token):
 - `GET/PATCH /me/documents/{id}`, `POST /me/documents/{id}/upload`,
   `GET /me/documents/{id}/download`.
 - `GET /me/notifications`, `POST /me/notifications/{id}/read`.
+- `GET /me/push-tokens`, `POST /me/push-tokens` (idempotent per `(user, token)`),
+  `DELETE /me/push-tokens`.
 - `POST /scholarships/{id}/report`.
 
 Admin (role `admin`, role-gated UI inside the same app):
@@ -158,6 +165,7 @@ Admin (role `admin`, role-gated UI inside the same app):
 - Offsets configurable per user: default H-30, H-7, H-1 (plus "at deadline").
 - A scheduled job generates `reminder` rows ahead of time; the queue worker sends them and marks `sent`. Idempotent by `(application, trigger_at, channel)`.
 - **Channels:** email (Laravel mailables, queued), push (Expo Push → FCM/APNs; web push VAPID), in-app (`Notification` table).
+- A push reminder row is generated only for a user who has a `PushToken`; with `EXPO_PUSH_ENABLED=false` a push reminder falls back to an in-app notification. Tokens Expo rejects (`DeviceNotRegistered`) are deleted.
 - Retry with backoff + `error`/`attempts`; dead-letter after N tries.
 
 ## 8. Auth & Security

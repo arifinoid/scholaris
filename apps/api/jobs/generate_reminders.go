@@ -12,10 +12,24 @@ import (
 )
 
 // reminderChannels are the delivery channels every generated reminder is
-// created for.
+// created for. Push is added on top, but only for users who registered a device
+// token, so a user without the app installed gets no reminders that would be
+// delivered into the void.
 var reminderChannels = []models.ReminderChannel{
 	models.ChannelEmail,
 	models.ChannelInApp,
+}
+
+// channelsFor extends reminderChannels with push for a user who has a device.
+func channelsFor(userID int64, devices map[int64]bool) []models.ReminderChannel {
+	if !devices[userID] {
+		return reminderChannels
+	}
+
+	channels := make([]models.ReminderChannel, 0, len(reminderChannels)+1)
+	channels = append(channels, reminderChannels...)
+
+	return append(channels, models.ChannelPush)
 }
 
 // GenerateReminders creates pending reminders for the deadlines of every user
@@ -38,6 +52,11 @@ func (GenerateReminders) Handle(ctx context.Context) error {
 
 	if len(enabled) == 0 {
 		return nil
+	}
+
+	devices, err := deviceUsers(ctx, enabled)
+	if err != nil {
+		return err
 	}
 
 	applications, err := model.Query[models.UserApplication]().
@@ -63,7 +82,7 @@ func (GenerateReminders) Handle(ctx context.Context) error {
 				continue
 			}
 
-			for _, channel := range reminderChannels {
+			for _, channel := range channelsFor(application.UserID, devices) {
 				if err := insertReminder(ctx, application.ID, trigger, channel); err != nil {
 					return err
 				}
@@ -72,6 +91,28 @@ func (GenerateReminders) Handle(ctx context.Context) error {
 	}
 
 	return nil
+}
+
+// deviceUsers returns the users who have at least one Expo push token stored.
+func deviceUsers(ctx context.Context, enabled map[int64]models.User) (map[int64]bool, error) {
+	ids := make([]int64, 0, len(enabled))
+	for id := range enabled {
+		ids = append(ids, id)
+	}
+
+	rows, err := model.Query[models.PushToken]().
+		WhereIn("user_id", ids).
+		Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	devices := make(map[int64]bool, len(rows))
+	for _, row := range rows {
+		devices[row.UserID] = true
+	}
+
+	return devices, nil
 }
 
 func insertReminder(ctx context.Context, applicationID int64, trigger time.Time, channel models.ReminderChannel) error {

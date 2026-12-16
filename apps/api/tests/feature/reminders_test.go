@@ -71,6 +71,43 @@ func TestGenerateRemindersUsesEachUsersOwnOffsetsAndSkipsPastAndWithdrawn(t *tes
 	}
 }
 
+func TestGenerateRemindersAddsPushOnlyForUsersWithADeviceToken(t *testing.T) {
+	client := tests.New(t)
+	client.FreezeSecond()
+
+	now := client.Now()
+	withDevice := client.Create(factories.User, func(u *models.User) {
+		u.RemindersEnabled = true
+		u.ReminderOffsets = db.NewJSON([]int{48, 24})
+	})
+	withoutDevice := client.Create(factories.User, func(u *models.User) {
+		u.RemindersEnabled = true
+		u.ReminderOffsets = db.NewJSON([]int{48, 24})
+	})
+	createPushToken(t, client, withDevice.ID, "expo-token-12345", models.PlatformAndroid)
+
+	deadline := now.Add(7 * 24 * time.Hour)
+	withDeviceScholarship := createScholarship(t, client, "device-scheme", deadline)
+	withDeviceApplication := createApplication(t, client, &withDevice, &withDeviceScholarship)
+	withoutDeviceScholarship := createScholarship(t, client, "no-device-scheme", deadline)
+	withoutDeviceApplication := createApplication(t, client, &withoutDevice, &withoutDeviceScholarship)
+
+	client.Attempt(jobs.GenerateReminders{}).AssertSucceeded()
+
+	if count := reminderCount(t, client, withDeviceApplication.ID, "channel", string(models.ChannelPush)); count != 2 {
+		t.Fatalf("expected 2 push reminders for a user with a device, got %d", count)
+	}
+	if count := reminderCount(t, client, withDeviceApplication.ID); count != 6 {
+		t.Fatalf("expected 2 offsets x 3 channels, got %d reminders", count)
+	}
+	if count := reminderCount(t, client, withoutDeviceApplication.ID, "channel", string(models.ChannelPush)); count != 0 {
+		t.Fatalf("expected no push reminders without a device token, got %d", count)
+	}
+	if count := reminderCount(t, client, withoutDeviceApplication.ID); count != 4 {
+		t.Fatalf("expected 2 offsets x 2 channels, got %d reminders", count)
+	}
+}
+
 func TestDispatchRemindersOnlyTakesDuePendingReminders(t *testing.T) {
 	client := tests.New(t)
 	client.FreezeSecond()
