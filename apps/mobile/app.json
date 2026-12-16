@@ -25,6 +25,8 @@
       "favicon": "./assets/favicon.png",
       "bundler": "metro",
       "output": "single",
+      "name": "Scholaris — Fully-funded scholarships",
+      "description": "Discover fully-funded overseas scholarships, track your applications, and get deadline alerts.",
       "meta": {
         "title": "Scholaris — Fully-funded scholarships",
         "description": "Discover fully-funded overseas scholarships, track your applications, and get deadline alerts."

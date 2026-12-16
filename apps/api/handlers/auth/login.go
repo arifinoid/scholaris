@@ -1,7 +1,14 @@
 package auth
 
 import (
+	"errors"
+	"fmt"
+	"math"
+	"net/http"
+	"strings"
+
 	"go.laravel.com/auth"
+	"go.laravel.com/rate"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
@@ -22,10 +29,23 @@ func (f *LoginInput) Rules() validation.Rules {
 	)
 }
 
+// failedLogins caps wrong-password attempts per email address and client IP.
+var failedLogins = rate.PerMinute(5)
+
 // Login verifies credentials and returns an API token.
 func Login(r *web.Request) *web.Response {
 	form, err := r.Validate[LoginInput]()
 	if err != nil {
+		return web.Fail(err)
+	}
+
+	key := "login:" + strings.ToLower(form.Email) + "|" + r.IP()
+
+	if _, err := rate.Check(r, key, failedLogins); err != nil {
+		if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
+			return web.Fail(loginThrottle(tooMany))
+		}
+
 		return web.Fail(err)
 	}
 
@@ -34,7 +54,15 @@ func Login(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if user == nil {
+		if err := rate.Hit(r, key, failedLogins); err != nil {
+			return web.Fail(err)
+		}
+
 		return web.Fail(auth.ErrUnauthenticated)
+	}
+
+	if err := rate.Clear(r, key); err != nil {
+		return web.Fail(err)
 	}
 
 	token, err := Issue(r, user, "api")
@@ -46,4 +74,16 @@ func Login(r *web.Request) *web.Response {
 		"user":  user,
 		"token": token.PlainText,
 	})
+}
+
+// loginThrottle keeps the 429 status and rate-limit headers while naming the
+// wait in the visitor-facing message.
+func loginThrottle(tooMany *rate.TooManyAttemptsError) error {
+	seconds := max(int(math.Ceil(tooMany.RetryAfter.Seconds())), 1)
+
+	return &web.Error{
+		Status:  http.StatusTooManyRequests,
+		Message: fmt.Sprintf("Too many login attempts. Please try again in %d seconds.", seconds),
+		Err:     tooMany,
+	}
 }

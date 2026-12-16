@@ -1,0 +1,61 @@
+# Optional local infrastructure for Scholaris.
+#
+# The justfile defaults to a PostgreSQL already listening on 127.0.0.1:5432
+# (see `db_url` in the justfile). Use this file only if you want the database
+# and object storage containerized instead:
+#
+#   just infra:up          docker compose up -d
+#   just db                 create the schema in whatever DATABASE_URL points at
+#
+# MinIO is only needed if FILESYSTEM_DISK=s3. The default dev disk is `local`.
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: scholaris
+      POSTGRES_PASSWORD: scholaris
+      POSTGRES_DB: scholaris_dev
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U scholaris -d scholaris_dev"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  minio:
+    image: minio/minio:latest
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: scholaris
+      MINIO_ROOT_PASSWORD: scholaris-secret
+    ports:
+      - "9000:9000"   # S3 API
+      - "9001:9001"   # console
+    volumes:
+      - minio_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "mc ready local || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # One-shot job that creates the bucket used by FILESYSTEM_DISK=s3.
+  minio-init:
+    image: minio/mc:latest
+    depends_on:
+      minio:
+        condition: service_healthy
+    entrypoint: >
+      /bin/sh -c "
+      mc alias set local http://minio:9000 scholaris scholaris-secret;
+      mc mb --ignore-existing local/scholaris;
+      "
+    restart: "no"
+
+volumes:
+  postgres_data:
+  minio_data:

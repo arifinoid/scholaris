@@ -12,11 +12,31 @@ Scholaris runs on a self-hosted NixOS VPS. The NixOS module lives in
 - PostgreSQL 17 — primary database.
 - Object storage — S3-compatible storage for user documents: a local **MinIO**
   service by default, or a **Cloudflare R2** bucket in production.
-- nginx — TLS termination and reverse proxy.
+- nginx — TLS termination, the react-native-web export, and a reverse proxy for
+  the API.
 
 Postgres and MinIO are managed by the module by default so a staging host can be
 brought up from this repo alone. On a shared host that already runs them, set
 `services.scholaris.enablePostgres = false;` / `enableMinio = false;`.
+
+### Web app
+
+The mobile app exports a static web build (`just build-web` → `apps/mobile/dist`).
+nginx serves it from `services.scholaris.webRoot` (default
+`/var/lib/scholaris/web`) and proxies `/api/` and `/up` to the Go API, so the web
+app and the API share one origin — no CORS, and session cookies work.
+
+`/scholarships/<slug>` is a client-side route, so nginx falls back to
+`index.html` for unknown paths (`try_files $uri $uri/ /index.html`). Without that
+fallback a shared link would 404 on a fresh visit or a refresh. `/_expo/` assets
+are served with a long immutable cache; `index.html` is never cached.
+
+The deploy job must upload the export next to the binary:
+
+```bash
+just build-web
+rsync -a --delete apps/mobile/dist/ scholaris@vps:/var/lib/scholaris/web/
+```
 
 ### Object storage
 
@@ -65,11 +85,13 @@ it, following the same pattern as the other VPS apps:
 ```
 /srv/scholaris/current/scholaris     # executable (path set by services.scholaris.binary)
 /var/lib/scholaris/                  # persistent state (MinIO data, logs)
+/var/lib/scholaris/web/              # react-native-web export (services.scholaris.webRoot)
 /etc/scholaris.env                   # rendered from sops at activation
 ```
 
-Deploy steps: upload the binary, run `systemctl start scholaris-migrate`, then
-restart `scholaris-api` and `scholaris-queue`.
+Deploy steps: upload the binary, upload the web export to `webRoot`, run
+`systemctl start scholaris-migrate`, then restart `scholaris-api` and
+`scholaris-queue`. nginx needs no restart — it reads the files from disk.
 
 ## Secrets
 

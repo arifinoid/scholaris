@@ -19,6 +19,7 @@ import type { Scholarship, ScholarshipLevel, ScholarshipStatus } from '../api/ty
 import { useLanguage } from '../i18n/LanguageProvider';
 import { colors } from '../theme/tokens';
 import { formatDeadline, formatNumber, formatRelativeDeadline } from '../utils/format';
+import { useDocumentMeta } from '../utils/useDocumentMeta';
 import type { RootStackParamList } from '../navigation/types';
 
 type Navigation = NativeStackNavigationProp<RootStackParamList>;
@@ -41,6 +42,8 @@ export function DirectoryScreen() {
   const { t } = useTranslation();
   const { locale } = useLanguage();
   const navigation = useNavigation<Navigation>();
+
+  useDocumentMeta({ title: t('directory.title'), description: t('directory.subtitle') });
 
   const [query, setQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');

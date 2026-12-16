@@ -28,6 +28,7 @@ import { useLanguage } from '../i18n/LanguageProvider';
 import { colors } from '../theme/tokens';
 import { pickDocumentFile } from '../utils/pickDocument';
 import { formatDate } from '../utils/format';
+import { useDocumentMeta } from '../utils/useDocumentMeta';
 import type { RootStackParamList } from '../navigation/types';
 
 type DetailRoute = RouteProp<RootStackParamList, 'ApplicationDetail'>;
@@ -94,6 +95,14 @@ export function ApplicationDetailScreen() {
   const progress = application?.progress;
   const ready = progress ? progress.ready + progress.uploaded : 0;
   const percent = progress && progress.total > 0 ? Math.round((ready / progress.total) * 100) : 0;
+
+  const applicationTitle = application?.scholarship.name ?? t('application_detail.title');
+  const applicationDescription = application
+    ? [application.scholarship.provider, application.scholarship.country]
+        .filter(Boolean)
+        .join(' · ')
+    : t('application_detail.title');
+  useDocumentMeta({ title: applicationTitle, description: applicationDescription });
 
   if (isLoading) {
     return (

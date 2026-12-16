@@ -8,11 +8,14 @@ import { ApiError } from '../api/client';
 import { loginRequest } from '../api/auth';
 import { useAuthStore } from '../store/authStore';
 import { colors } from '../theme/tokens';
+import { useDocumentMeta } from '../utils/useDocumentMeta';
 
 export function LoginScreen() {
   const { t } = useTranslation();
   const navigation = useNavigation();
   const setSession = useAuthStore((state) => state.setSession);
+
+  useDocumentMeta({ title: t('login.title'), description: t('login.subtitle') });
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');

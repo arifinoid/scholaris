@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/model"
 
 	"app/models"
+	"app/notifications"
 	"app/scraper/sources"
 )
 
@@ -131,24 +132,10 @@ func failRun(ctx context.Context, run *models.ScrapeRun, source models.Source, s
 }
 
 func notifyAdmins(ctx context.Context, source models.Source, health models.HealthStatus, reason error) {
-	admins, err := model.Query[models.User]().
-		WhereEq("role", models.RoleAdmin).
-		Get(ctx)
-	if err != nil {
-		return
-	}
-
 	title := fmt.Sprintf("Scraper %s: %s", health, source.Name)
 	body := fmt.Sprintf("The last scrape of %s failed: %s.", source.Name, reason.Error())
 
-	for _, admin := range admins {
-		_ = model.Create(ctx, &models.Notification{
-			UserID: admin.ID,
-			Kind:   string(models.NotificationScraper),
-			Title:  title,
-			Body:   body,
-		})
-	}
+	_ = notifications.NotifyAdmins(ctx, models.NotificationScraper, title, body)
 }
 
 type upsertCounts struct {

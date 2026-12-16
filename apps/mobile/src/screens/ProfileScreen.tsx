@@ -12,6 +12,7 @@ import { LOCALES } from '../i18n';
 import { useLanguage } from '../i18n/LanguageProvider';
 import { useAuthStore } from '../store/authStore';
 import { colors } from '../theme/tokens';
+import { useDocumentMeta } from '../utils/useDocumentMeta';
 import type { RootStackParamList } from '../navigation/types';
 
 type Navigation = NativeStackNavigationProp<RootStackParamList>;
@@ -44,6 +45,8 @@ export function ProfileScreen() {
   const token = useAuthStore((state) => state.token);
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const clearSession = useAuthStore((state) => state.clearSession);
+
+  useDocumentMeta({ title: t('profile.title'), description: t('app.tagline') });
 
   const me = useMe({ enabled: isAuthenticated });
   const updateProfile = useUpdateProfile();
