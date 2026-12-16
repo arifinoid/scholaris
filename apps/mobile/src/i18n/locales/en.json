@@ -38,13 +38,16 @@
     "no_results": "No matching scholarships",
     "no_results_hint": "Try changing the filters or search keywords.",
     "results_count": "{{count}} scholarships",
+    "error_hint": "Check your connection, then try again.",
+    "load_more": "Load more",
+    "end_reached": "All scholarships loaded",
     "status_open": "Open",
     "status_closed": "Closed",
     "status_announced": "Announced",
     "status_draft": "Draft",
-    "level_undergraduate": "Bachelor",
-    "level_master": "Master",
-    "level_phd": "PhD"
+    "level_s1": "Bachelor",
+    "level_s2": "Master",
+    "level_s3": "PhD"
   },
   "detail": {
     "title": "Scholarship Detail",
@@ -66,7 +69,22 @@
     "no_timeline": "No timeline yet",
     "view_source": "Visit source",
     "funding": "Funding",
-    "status": "Status"
+    "status": "Status",
+    "country": "Country",
+    "level": "Level",
+    "announced_at": "Announced",
+    "no_eligibility": "Eligibility information is not available yet.",
+    "no_deadline": "No deadline set",
+    "countdown_days": "{{count}} days left",
+    "countdown_today": "Due today",
+    "countdown_passed": "Deadline has passed",
+    "not_found": "Scholarship not found",
+    "not_found_hint": "The link may no longer be valid or the data is not published yet.",
+    "error_hint": "Unable to load details. Check your connection.",
+    "stale_notice": "This data may be outdated. Check the official source.",
+    "funding_fully": "Fully funded",
+    "funding_partial": "Partially funded",
+    "funding_unknown": "Not specified"
   },
   "tracker": {
     "title": "Application Tracker",
@@ -111,6 +129,9 @@
     "google": "Continue with Google",
     "no_account": "No account yet?",
     "register": "Sign up",
-    "forgot_password": "Forgot password?"
+    "forgot_password": "Forgot password?",
+    "error_required": "Email and password are required.",
+    "error_invalid": "Incorrect email or password.",
+    "google_unavailable": "Google sign-in is not available yet."
   }
 }

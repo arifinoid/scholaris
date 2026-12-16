@@ -32,9 +32,11 @@ export function TrackerScreen() {
   const navigation = useNavigation<Navigation>();
 
   const { data: applications, isLoading } = useApplications();
-  const { data: scholarships } = useScholarships();
+  const { data: scholarships } = useScholarships({ sort: 'deadline' });
 
-  const bySlug = new Map((scholarships ?? []).map((item) => [item.slug, item]));
+  const bySlug = new Map(
+    (scholarships?.pages ?? []).flatMap((page) => page.data).map((item) => [item.slug, item]),
+  );
 
   const rows: Array<{ application: UserApplication; scholarshipName: string; slug: string }> = (
     applications ?? []

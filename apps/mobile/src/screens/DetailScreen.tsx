@@ -1,29 +1,91 @@
-import React from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRoute, type RouteProp } from '@react-navigation/native';
 import { useTranslation } from 'react-i18next';
 
-import { Button, Card, EmptyState, Screen, SectionHeader, StatusBadge } from '../components';
-import { useScholarship } from '../api/scholarships';
+import {
+  Button,
+  Card,
+  DeadlineCountdown,
+  EmptyState,
+  Screen,
+  SectionHeader,
+  StatusBadge,
+  type BadgeTone,
+} from '../components';
+import { ApiError } from '../api/client';
+import { parseBenefits, useScholarship } from '../api/scholarships';
+import type { ScholarshipStatus } from '../api/types';
 import { useLanguage } from '../i18n/LanguageProvider';
 import { colors } from '../theme/tokens';
-import { formatDate } from '../utils/format';
+import { formatDate, formatRelativeDeadline } from '../utils/format';
 import type { RootStackParamList } from '../navigation/types';
 
 type DetailRoute = RouteProp<RootStackParamList, 'Detail'>;
+
+const statusTone: Record<ScholarshipStatus, BadgeTone> = {
+  open: 'success',
+  closed: 'neutral',
+  announced: 'info',
+  draft: 'warning',
+};
+
+/** Re-render the countdown every minute so it stays accurate. */
+function useNow(intervalMs = 60_000): Date {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), intervalMs);
+    return () => clearInterval(timer);
+  }, [intervalMs]);
+  return now;
+}
 
 export function DetailScreen() {
   const { t } = useTranslation();
   const { locale } = useLanguage();
   const route = useRoute<DetailRoute>();
   const { slug } = route.params;
+  const now = useNow();
 
-  const { data: scholarship, isLoading, isError, refetch } = useScholarship(slug);
+  const { data: scholarship, isLoading, isError, error, refetch } = useScholarship(slug);
+
+  const isNotFound = isError && error instanceof ApiError && error.isNotFound;
+
+  const benefits = useMemo(() => parseBenefits(scholarship?.benefits), [scholarship?.benefits]);
+  const documents = useMemo(
+    () => [...(scholarship?.documents ?? [])].sort((a, b) => a.sort_order - b.sort_order),
+    [scholarship?.documents],
+  );
+  const steps = useMemo(
+    () => [...(scholarship?.steps ?? [])].sort((a, b) => a.order - b.order),
+    [scholarship?.steps],
+  );
+  const timeline = useMemo(
+    () =>
+      [...(scholarship?.timeline ?? [])].sort((a, b) => {
+        const left = a.event_date ? new Date(a.event_date).getTime() : 0;
+        const right = b.event_date ? new Date(b.event_date).getTime() : 0;
+        return left - right;
+      }),
+    [scholarship?.timeline],
+  );
 
   if (isLoading) {
     return (
       <Screen>
-        <EmptyState title={t('common.loading')} />
+        <EmptyState title={t('common.loading')} testID="detail-loading" />
+      </Screen>
+    );
+  }
+
+  if (isNotFound) {
+    return (
+      <Screen>
+        <EmptyState
+          title={t('detail.not_found')}
+          hint={t('detail.not_found_hint')}
+          testID="detail-not-found"
+        />
       </Screen>
     );
   }
@@ -31,18 +93,22 @@ export function DetailScreen() {
   if (isError || !scholarship) {
     return (
       <Screen>
-        <EmptyState title={t('common.error')} hint={t('common.retry')} testID="detail-error" />
+        <EmptyState title={t('common.error')} hint={t('detail.error_hint')} testID="detail-error" />
         <View style={styles.centerAction}>
           <Button
             label={t('common.retry')}
             onPress={() => {
               void refetch();
             }}
+            testID="detail-retry"
           />
         </View>
       </Screen>
     );
   }
+
+  const sourceUrl = scholarship.url ?? scholarship.source?.url ?? '';
+  const sourceName = scholarship.source?.name ?? scholarship.provider;
 
   return (
     <Screen>
@@ -52,46 +118,88 @@ export function DetailScreen() {
             <Text style={styles.title}>{scholarship.name}</Text>
             <Text style={styles.provider}>{scholarship.provider}</Text>
           </View>
-          <StatusBadge label={t(`directory.status_${scholarship.status}`)} tone="success" />
+          <StatusBadge
+            label={t(`directory.status_${scholarship.status}`)}
+            tone={statusTone[scholarship.status]}
+            testID="detail-status"
+          />
         </View>
 
-        <Card style={styles.card}>
+        {scholarship.stale_flag ? (
+          <Text style={styles.staleNotice} testID="detail-stale">
+            {t('detail.stale_notice')}
+          </Text>
+        ) : null}
+
+        <Card style={styles.card} testID="detail-meta">
           <Text style={styles.label}>{t('detail.deadline')}</Text>
-          <Text style={styles.value}>{formatDate(scholarship.deadline, locale)}</Text>
+          <Text style={styles.value}>{formatDate(scholarship.deadline_at ?? '', locale)}</Text>
+          <DeadlineCountdown
+            deadline={scholarship.deadline_at}
+            now={now}
+            style={styles.countdown}
+            testID="detail-countdown"
+          />
+
+          <Text style={styles.label}>{t('detail.country')}</Text>
+          <Text style={styles.value}>{scholarship.country}</Text>
+
+          <Text style={styles.label}>{t('detail.level')}</Text>
+          <Text style={styles.value}>{t(`directory.level_${scholarship.level}`)}</Text>
+
+          <Text style={styles.label}>{t('detail.funding')}</Text>
+          <Text style={styles.value}>{t(`detail.funding_${scholarship.funding}`)}</Text>
+
           {scholarship.duration ? (
             <>
               <Text style={styles.label}>{t('detail.duration')}</Text>
               <Text style={styles.value}>{scholarship.duration}</Text>
             </>
           ) : null}
+
           {scholarship.language ? (
             <>
               <Text style={styles.label}>{t('detail.language')}</Text>
               <Text style={styles.value}>{scholarship.language}</Text>
             </>
           ) : null}
-          <Text style={styles.label}>{t('detail.funding')}</Text>
-          <Text style={styles.value}>{scholarship.funding}</Text>
+
+          {scholarship.announced_at ? (
+            <>
+              <Text style={styles.label}>{t('detail.announced_at')}</Text>
+              <Text style={styles.value}>{formatDate(scholarship.announced_at, locale)}</Text>
+            </>
+          ) : null}
         </Card>
 
         <SectionHeader title={t('detail.about')} />
         <Card style={styles.card}>
-          <Text style={styles.body}>{scholarship.eligibilitySummary}</Text>
-          {scholarship.benefits?.length ? (
-            <View style={styles.benefitList}>
-              {scholarship.benefits.map((benefit) => (
-                <Text key={benefit} style={styles.benefitItem}>
-                  • {benefit}
-                </Text>
-              ))}
-            </View>
+          <Text style={styles.label}>{t('detail.eligibility')}</Text>
+          <Text style={styles.body}>
+            {scholarship.eligibility_summary ?? t('detail.no_eligibility')}
+          </Text>
+          {benefits.length ? (
+            <>
+              <Text style={[styles.label, styles.sectionGap]}>{t('detail.benefits')}</Text>
+              {benefits.length === 1 ? (
+                <Text style={styles.body}>{benefits[0]}</Text>
+              ) : (
+                <View style={styles.benefitList}>
+                  {benefits.map((benefit) => (
+                    <Text key={benefit} style={styles.benefitItem}>
+                      • {benefit}
+                    </Text>
+                  ))}
+                </View>
+              )}
+            </>
           ) : null}
         </Card>
 
         <SectionHeader title={t('detail.documents')} />
-        {scholarship.documents.length ? (
+        {documents.length ? (
           <Card style={styles.card} padded={false}>
-            {scholarship.documents.map((doc, index) => (
+            {documents.map((doc, index) => (
               <View key={doc.id} style={[styles.listRow, index > 0 ? styles.listRowBorder : null]}>
                 <View style={styles.listRowText}>
                   <Text style={styles.listRowTitle}>{doc.name}</Text>
@@ -101,9 +209,9 @@ export function DetailScreen() {
                 </View>
                 <StatusBadge
                   label={t(
-                    doc.isRequired ? 'detail.document_required' : 'detail.document_optional',
+                    doc.is_required ? 'detail.document_required' : 'detail.document_optional',
                   )}
-                  tone={doc.isRequired ? 'info' : 'neutral'}
+                  tone={doc.is_required ? 'info' : 'neutral'}
                 />
               </View>
             ))}
@@ -113,10 +221,10 @@ export function DetailScreen() {
         )}
 
         <SectionHeader title={t('detail.steps')} />
-        {scholarship.steps.length ? (
+        {steps.length ? (
           <Card style={styles.card}>
-            {scholarship.steps.map((step) => (
-              <View key={step.order} style={styles.stepRow}>
+            {steps.map((step) => (
+              <View key={step.id} style={styles.stepRow}>
                 <View style={styles.stepNumber}>
                   <Text style={styles.stepNumberText}>{step.order}</Text>
                 </View>
@@ -134,11 +242,13 @@ export function DetailScreen() {
         )}
 
         <SectionHeader title={t('detail.timeline')} />
-        {scholarship.timeline.length ? (
+        {timeline.length ? (
           <Card style={styles.card}>
-            {scholarship.timeline.map((event) => (
-              <View key={event.date} style={styles.timelineRow}>
-                <Text style={styles.timelineDate}>{formatDate(event.date, locale)}</Text>
+            {timeline.map((event) => (
+              <View key={event.id} style={styles.timelineRow}>
+                <Text style={styles.timelineDate}>
+                  {event.event_date ? formatRelativeDeadline(event.event_date, locale) : '—'}
+                </Text>
                 <View style={styles.listRowText}>
                   <Text style={styles.listRowTitle}>{event.label}</Text>
                   {event.description ? (
@@ -154,18 +264,22 @@ export function DetailScreen() {
 
         <SectionHeader title={t('detail.source')} />
         <Card style={styles.card}>
-          <Text style={styles.listRowTitle}>{scholarship.source.name}</Text>
-          <Text style={styles.listRowSubtitle}>{scholarship.source.country}</Text>
-          <View style={styles.centerAction}>
-            <Button
-              label={t('detail.view_source')}
-              variant="outline"
-              onPress={() => {
-                void Linking.openURL(scholarship.url);
-              }}
-              testID="detail-open-source"
-            />
-          </View>
+          <Text style={styles.listRowTitle}>{sourceName}</Text>
+          {scholarship.source?.country ? (
+            <Text style={styles.listRowSubtitle}>{scholarship.source.country}</Text>
+          ) : null}
+          {sourceUrl ? (
+            <View style={styles.centerAction}>
+              <Button
+                label={t('detail.view_source')}
+                variant="outline"
+                onPress={() => {
+                  void Linking.openURL(sourceUrl);
+                }}
+                testID="detail-open-source"
+              />
+            </View>
+          ) : null}
         </Card>
       </ScrollView>
     </Screen>
@@ -197,6 +311,15 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: colors.textLight500,
   },
+  staleNotice: {
+    marginBottom: 12,
+    padding: 12,
+    borderRadius: 8,
+    backgroundColor: colors.backgroundLightWarning,
+    color: colors.warning800,
+    fontSize: 13,
+    overflow: 'hidden',
+  },
   card: {
     marginBottom: 8,
   },
@@ -213,13 +336,20 @@ const styles = StyleSheet.create({
     fontSize: 15,
     color: colors.textLight900,
   },
+  countdown: {
+    marginTop: 4,
+  },
+  sectionGap: {
+    marginTop: 16,
+  },
   body: {
+    marginTop: 2,
     fontSize: 15,
     lineHeight: 22,
     color: colors.textLight700,
   },
   benefitList: {
-    marginTop: 12,
+    marginTop: 8,
     gap: 6,
   },
   benefitItem: {

@@ -1,12 +1,21 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { FlatList, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useTranslation } from 'react-i18next';
 
-import { Card, Chip, EmptyState, Input, Screen, StatusBadge, type BadgeTone } from '../components';
+import {
+  Button,
+  Card,
+  Chip,
+  EmptyState,
+  Input,
+  Screen,
+  StatusBadge,
+  type BadgeTone,
+} from '../components';
 import { useScholarshipFilters, useScholarships } from '../api/scholarships';
-import type { ScholarshipLevel, ScholarshipStatus } from '../data/scholarships';
+import type { Scholarship, ScholarshipLevel, ScholarshipStatus } from '../api/types';
 import { useLanguage } from '../i18n/LanguageProvider';
 import { colors } from '../theme/tokens';
 import { formatDeadline, formatNumber, formatRelativeDeadline } from '../utils/format';
@@ -17,6 +26,8 @@ type Navigation = NativeStackNavigationProp<RootStackParamList>;
 type StatusFilter = ScholarshipStatus | 'all';
 type LevelFilter = ScholarshipLevel | 'all';
 
+const SEARCH_DEBOUNCE_MS = 300;
+
 const statusTone: Record<ScholarshipStatus, BadgeTone> = {
   open: 'success',
   closed: 'neutral',
@@ -25,7 +36,6 @@ const statusTone: Record<ScholarshipStatus, BadgeTone> = {
 };
 
 const statuses: ScholarshipStatus[] = ['open', 'closed', 'announced', 'draft'];
-const levels: ScholarshipLevel[] = ['undergraduate', 'master', 'phd'];
 
 export function DirectoryScreen() {
   const { t } = useTranslation();
@@ -33,23 +43,61 @@ export function DirectoryScreen() {
   const navigation = useNavigation<Navigation>();
 
   const [query, setQuery] = useState('');
-  const [country, setCountry] = useState<string | 'all'>('all');
+  const [debouncedQuery, setDebouncedQuery] = useState('');
+  const [country, setCountry] = useState<string>('all');
   const [level, setLevel] = useState<LevelFilter>('all');
   const [status, setStatus] = useState<StatusFilter>('all');
 
-  const { data, isLoading, isError, refetch, isFetching } = useScholarships();
+  // Debounce the search box so we do not hit the API on every keystroke.
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedQuery(query.trim()), SEARCH_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [query]);
+
+  const params = useMemo(
+    () => ({
+      ...(country !== 'all' ? { country } : {}),
+      ...(level !== 'all' ? { level } : {}),
+      ...(status !== 'all' ? { status } : {}),
+      ...(debouncedQuery ? { q: debouncedQuery } : {}),
+      sort: 'deadline',
+    }),
+    [country, level, status, debouncedQuery],
+  );
+
+  const {
+    data,
+    isLoading,
+    isError,
+    isFetching,
+    isFetchingNextPage,
+    hasNextPage,
+    fetchNextPage,
+    refetch,
+  } = useScholarships(params);
+
   const { data: filterOptions } = useScholarshipFilters();
 
-  const results = useMemo(() => {
-    const term = query.trim().toLowerCase();
-    return (data ?? []).filter((item) => {
-      if (country !== 'all' && item.country !== country) return false;
-      if (level !== 'all' && item.level !== level) return false;
-      if (status !== 'all' && item.status !== status) return false;
-      if (!term) return true;
-      return item.name.toLowerCase().includes(term) || item.provider.toLowerCase().includes(term);
-    });
-  }, [data, query, country, level, status]);
+  const items = useMemo(() => data?.pages.flatMap((page) => page.data) ?? [], [data]);
+  const total = data?.pages[0]?.meta.total ?? 0;
+
+  // `GET /meta/filters` may be unavailable while the API is being rolled out;
+  // fall back to values derived from the loaded page so filters still work.
+  const countries = useMemo(() => {
+    if (filterOptions?.countries?.length) return filterOptions.countries;
+    return Array.from(new Set(items.map((item) => item.country).filter(Boolean))).sort();
+  }, [filterOptions, items]);
+
+  const levels = useMemo(() => {
+    if (filterOptions?.levels?.length) return filterOptions.levels;
+    return Array.from(new Set(items.map((item) => item.level).filter(Boolean))).sort();
+  }, [filterOptions, items]);
+
+  const loadMore = () => {
+    if (hasNextPage && !isFetchingNextPage) {
+      void fetchNextPage();
+    }
+  };
 
   return (
     <Screen>
@@ -78,7 +126,7 @@ export function DirectoryScreen() {
           onPress={() => setCountry('all')}
           testID="filter-country-all"
         />
-        {(filterOptions?.countries ?? []).map((item) => (
+        {countries.map((item) => (
           <Chip
             key={item}
             label={item}
@@ -106,7 +154,7 @@ export function DirectoryScreen() {
             key={item}
             label={t(`directory.level_${item}`)}
             active={level === item}
-            onPress={() => setLevel(item)}
+            onPress={() => setLevel(item as LevelFilter)}
             testID={`filter-level-${item}`}
           />
         ))}
@@ -136,22 +184,40 @@ export function DirectoryScreen() {
       </ScrollView>
 
       <Text style={styles.resultCount}>
-        {t('directory.results_count', { count: formatNumber(results.length, locale) })}
+        {t('directory.results_count', { count: formatNumber(total, locale) })}
       </Text>
 
       <FlatList
-        data={results}
-        keyExtractor={(item) => item.id}
+        data={items}
+        keyExtractor={(item) => String(item.id)}
         contentContainerStyle={styles.listContent}
-        refreshing={isFetching}
+        refreshing={isFetching && !isLoading}
         onRefresh={() => {
           void refetch();
         }}
+        onEndReached={loadMore}
+        onEndReachedThreshold={0.4}
         ListEmptyComponent={
           isLoading ? (
-            <EmptyState title={t('common.loading')} />
+            <EmptyState title={t('common.loading')} testID="directory-loading" />
           ) : isError ? (
-            <EmptyState title={t('common.error')} hint={t('common.retry')} />
+            <View>
+              <EmptyState
+                title={t('common.error')}
+                hint={t('directory.error_hint')}
+                testID="directory-error"
+              />
+              <View style={styles.centerAction}>
+                <Button
+                  label={t('common.retry')}
+                  variant="outline"
+                  onPress={() => {
+                    void refetch();
+                  }}
+                  testID="directory-retry"
+                />
+              </View>
+            </View>
           ) : (
             <EmptyState
               title={t('directory.no_results')}
@@ -160,33 +226,61 @@ export function DirectoryScreen() {
             />
           )
         }
+        ListFooterComponent={
+          isFetchingNextPage ? (
+            <EmptyState title={t('common.loading')} testID="directory-loading-more" />
+          ) : hasNextPage ? (
+            <View style={styles.footer}>
+              <Button
+                label={t('directory.load_more')}
+                variant="outline"
+                onPress={loadMore}
+                testID="directory-load-more"
+              />
+            </View>
+          ) : items.length > 0 ? (
+            <Text style={styles.endLabel} testID="directory-end">
+              {t('directory.end_reached')}
+            </Text>
+          ) : undefined
+        }
         renderItem={({ item }) => (
           <Card
             onPress={() => navigation.navigate('Detail', { slug: item.slug })}
             style={styles.card}
             testID={`scholarship-${item.slug}`}
           >
-            <View style={styles.cardHeader}>
-              <Text style={styles.cardTitle}>{item.name}</Text>
-              <StatusBadge
-                label={t(`directory.status_${item.status}`)}
-                tone={statusTone[item.status]}
-              />
-            </View>
-            <Text style={styles.cardProvider}>{item.provider}</Text>
-            <View style={styles.cardMetaRow}>
-              <Text style={styles.cardMeta}>{item.country}</Text>
-              <Text style={styles.cardMetaDot}>·</Text>
-              <Text style={styles.cardMeta}>{t(`directory.level_${item.level}`)}</Text>
-            </View>
-            <Text style={styles.deadline}>
-              {t('directory.deadline')}: {formatDeadline(item.deadline, locale)} (
-              {formatRelativeDeadline(item.deadline, locale)})
-            </Text>
+            <ScholarshipCardBody scholarship={item} />
           </Card>
         )}
       />
     </Screen>
+  );
+}
+
+function ScholarshipCardBody({ scholarship }: { scholarship: Scholarship }) {
+  const { t } = useTranslation();
+  const { locale } = useLanguage();
+  return (
+    <>
+      <View style={styles.cardHeader}>
+        <Text style={styles.cardTitle}>{scholarship.name}</Text>
+        <StatusBadge
+          label={t(`directory.status_${scholarship.status}`)}
+          tone={statusTone[scholarship.status]}
+        />
+      </View>
+      <Text style={styles.cardProvider}>{scholarship.provider}</Text>
+      <View style={styles.cardMetaRow}>
+        <Text style={styles.cardMeta}>{scholarship.country}</Text>
+        <Text style={styles.cardMetaDot}>·</Text>
+        <Text style={styles.cardMeta}>{t(`directory.level_${scholarship.level}`)}</Text>
+      </View>
+      <Text style={styles.deadline}>
+        {t('directory.deadline')}: {formatDeadline(scholarship.deadline_at ?? '', locale)} (
+        {formatRelativeDeadline(scholarship.deadline_at ?? '', locale)})
+      </Text>
+    </>
   );
 }
 
@@ -263,5 +357,17 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '600',
     color: colors.primary700,
+  },
+  centerAction: {
+    alignSelf: 'center',
+  },
+  footer: {
+    marginTop: 8,
+  },
+  endLabel: {
+    textAlign: 'center',
+    paddingVertical: 12,
+    fontSize: 13,
+    color: colors.textLight500,
   },
 });

@@ -1,39 +1,44 @@
 import { create } from 'zustand';
 
-export interface AuthUser {
-  id: string;
-  name: string;
-  email: string;
-  role: 'user' | 'admin';
-}
+import type { AuthSession, AuthUser } from '../api/types';
+import {
+  deleteStoredSession,
+  readStoredSession,
+  writeStoredSession,
+} from '../storage/sessionStorage';
 
 interface AuthState {
   user: AuthUser | null;
   token: string | null;
   isAuthenticated: boolean;
-  /** Placeholder: replace with `POST /auth/login` + SecureStore token write. */
-  login: (email: string) => void;
-  logout: () => void;
+  /** Restores a persisted session on startup. */
+  hydrate: () => Promise<void>;
+  /** Stores the session returned by `POST /auth/login` (or register). */
+  setSession: (session: AuthSession) => Promise<void>;
+  clearSession: () => Promise<void>;
 }
 
 /**
  * Client-side auth/session state. Server state (profile, applications) lives in
- * TanStack Query; Zustand owns this small, cross-cutting client slice.
+ * TanStack Query; Zustand owns this small, cross-cutting client slice. The
+ * bearer token is mirrored to SecureStore/localStorage so it survives reloads.
  */
 export const useAuthStore = create<AuthState>((set) => ({
   user: null,
   token: null,
   isAuthenticated: false,
-  login: (email) =>
-    set({
-      user: {
-        id: 'placeholder-user',
-        name: email.split('@')[0] ?? 'User',
-        email,
-        role: 'user',
-      },
-      token: 'placeholder-token',
-      isAuthenticated: true,
-    }),
-  logout: () => set({ user: null, token: null, isAuthenticated: false }),
+  hydrate: async () => {
+    const session = await readStoredSession();
+    if (session) {
+      set({ user: session.user, token: session.token, isAuthenticated: true });
+    }
+  },
+  setSession: async (session) => {
+    await writeStoredSession(session);
+    set({ user: session.user, token: session.token, isAuthenticated: true });
+  },
+  clearSession: async () => {
+    await deleteStoredSession();
+    set({ user: null, token: null, isAuthenticated: false });
+  },
 }));
