@@ -2,6 +2,13 @@ package models
 
 import "time"
 
+// NotificationKind is the kind of an in-app notification.
+type NotificationKind string
+
+const (
+	NotificationDeadline NotificationKind = "deadline"
+)
+
 // Notification is an in-app message shown to a user.
 type Notification struct {
 	ID        int64      `json:"id"`

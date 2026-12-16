@@ -47,6 +47,9 @@ func API(route *routing.Router, cfg *config.Config) {
 	me.Post("/documents/{id}/upload", mehttp.DocumentUpload)
 	me.Delete("/documents/{id}/upload", mehttp.DocumentUploadDestroy)
 
+	me.Get("/notifications", mehttp.NotificationIndex)
+	me.Post("/notifications/{id}/read", mehttp.NotificationRead)
+
 	admin := route.Prefix("/admin").
 		Middleware(auth.Via(authhttp.BearerToken), web.MiddlewareFunc(middleware.RequireAdmin))
 

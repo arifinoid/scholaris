@@ -28,6 +28,7 @@ type Reminder struct {
 	Channel           ReminderChannel `json:"channel" db:",default"`
 	Status            ReminderStatus  `json:"status" db:",default"`
 	SentAt            *time.Time      `json:"sent_at"`
+	DispatchedAt      *time.Time      `json:"dispatched_at"`
 	Error             *string         `json:"error"`
 	Attempts          int             `json:"attempts" db:",default"`
 	CreatedAt         time.Time       `json:"created_at"`

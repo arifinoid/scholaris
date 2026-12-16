@@ -14,6 +14,7 @@ func createRemindersTable(ctx context.Context) error {
 		table.Enum("channel", "email", "push", "in_app").Default("email")
 		table.Enum("status", "pending", "sent", "failed").Default("pending")
 		table.Timestamp("sent_at").Nullable()
+		table.Timestamp("dispatched_at").Nullable()
 		table.Text("error").Nullable()
 		table.Integer("attempts").Default(0)
 		table.Timestamps()
