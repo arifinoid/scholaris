@@ -1,0 +1,116 @@
+{
+  "_note": "Detail seed for Scholaris. Only facts supported by docs/product/catalog-research.md are recorded; unknown values stay null. Deadlines whose year the source does not state are included only where the research document resolves them, and the caveat is repeated in the timeline description. Safe to run repeatedly: rows are matched by scholarship slug plus a per-collection unique key.",
+  "details": [
+    {
+      "slug": "stipendium-hungaricum",
+      "deadline_at": "2026-01-15T00:00:00Z",
+      "url": "https://stipendiumhungaricum.hu/apply/",
+      "eligibility_summary": "Open to applicants from countries/regions with a valid educational cooperation agreement with Hungary. Levels: BA/BSc, MA/MSc, Doctoral, plus art and partial-studies tracks. Nomination by the Sending Partner is mandatory; only nominated applicants can proceed.",
+      "benefits": "Monthly stipend plus an accommodation contribution (living and housing allowance); free compulsory Hungarian-as-a-foreign-language course for full-time BA/MA/OTM students.",
+      "documents": [
+        { "name": "Passport copy or national ID", "is_required": true, "description": "Passport copy, or national ID plus a signed declaration if the passport is not yet held.", "sort_order": 1 },
+        { "name": "Statement for Application and Privacy Notice", "is_required": true, "description": "Signed Statement for Application plus the signed Privacy Notice.", "sort_order": 2 },
+        { "name": "Medical certificate", "is_required": true, "description": "The mandatory medical certificate template published with the call.", "sort_order": 3 },
+        { "name": "Academic transcript", "is_required": true, "description": "Language and school certificates; may sometimes be submitted after the deadline per Call §3.3.", "sort_order": 4 },
+        { "name": "Degree certificate", "is_required": true, "description": "Programme-specific document sets for BA/MA/OTM, PhD, or art applicants.", "sort_order": 5 },
+        { "name": "English language test result", "is_required": false, "description": "Required when the programme is taught in English; check the programme-specific requirements in the call.", "sort_order": 6 },
+        { "name": "Curriculum Vitae", "is_required": true, "description": "Current CV describing education and academic activity.", "sort_order": 7 },
+        { "name": "References", "is_required": false, "description": "Supervisor statement for certain doctoral programmes; programme-specific reference letters may also apply.", "sort_order": 8 }
+      ],
+      "steps": [
+        { "order": 1, "title": "Register in the Tempus Public Foundation system", "description": "Create an account and submit the application through the Tempus Public Foundation online system.", "offset_days": 0 },
+        { "order": 2, "title": "Upload documents", "description": "Upload the required document set to the online system.", "offset_days": 0 },
+        { "order": 3, "title": "Apply to the Sending Partner", "description": "Submit a separate application to the Sending Partner authority in the applicant's country.", "offset_days": 0 },
+        { "order": 4, "title": "Obtain nomination", "description": "Only nominated applicants can proceed; nomination by the Sending Partner is mandatory.", "offset_days": 0 },
+        { "order": 5, "title": "Pass the technical check", "description": "The application is checked for completeness and formal compliance.", "offset_days": 0 },
+        { "order": 6, "title": "Institutional admission exams", "description": "Institutional admission exams run from March to May.", "offset_days": 0 },
+        { "order": 7, "title": "Receive the results", "description": "Results are notified to applicants.", "offset_days": 0 },
+        { "order": 8, "title": "Arrange the visa", "description": "Successful applicants arrange their student visa.", "offset_days": 0 },
+        { "order": 9, "title": "Arrive in Hungary", "description": "Travel to Hungary and begin the programme.", "offset_days": 0 }
+      ],
+      "timeline": [
+        { "event_date": "2026-01-15T00:00:00Z", "label": "Application deadline", "description": "Submitting the application to TPF and to the Sending Partner. The apply-page timeline lists 2026-01-15 for the 2026/27 call; re-check the current cycle before publishing." },
+        { "event_date": null, "label": "Institutional admission exams", "description": "March to May, per the apply-page timeline." }
+      ]
+    },
+    {
+      "slug": "turkiye-burslari",
+      "deadline_at": "2026-02-20T00:00:00Z",
+      "url": "https://www.turkiyeburslari.gov.tr/calendar",
+      "eligibility_summary": "Open to international students for associate, bachelor's, master's, PhD and research degrees; selection is competitive and merit-based with emphasis on academic excellence.",
+      "benefits": "Coverage categories include a monthly stipend, accommodation, health insurance, flight ticket, and a language course; actual coverage varies by program.",
+      "documents": [
+        { "name": "Passport copy or national ID", "is_required": true, "description": "Valid passport or national identity document.", "sort_order": 1 },
+        { "name": "Academic transcript", "is_required": true, "description": "Official transcript of the most recent qualification.", "sort_order": 2 },
+        { "name": "Degree certificate", "is_required": true, "description": "Degree or graduation certificate for the most recent qualification.", "sort_order": 3 },
+        { "name": "English language test result", "is_required": false, "description": "Required for programmes taught in English; the official guide links programme-specific requirements.", "sort_order": 4 },
+        { "name": "Curriculum Vitae", "is_required": true, "description": "Current CV describing education and activities.", "sort_order": 5 },
+        { "name": "References", "is_required": false, "description": "Reference or recommendation letters; check the programme-specific requirements.", "sort_order": 6 }
+      ],
+      "steps": [
+        { "order": 1, "title": "Check eligibility", "description": "Confirm the level and nationality requirements for the chosen program.", "offset_days": 0 },
+        { "order": 2, "title": "Create an account", "description": "Register in the online application system.", "offset_days": 0 },
+        { "order": 3, "title": "Complete the online application", "description": "Applications are received online through the online application system, free of charge.", "offset_days": 0 },
+        { "order": 4, "title": "Upload documents", "description": "Upload the documents required for the chosen program.", "offset_days": 0 },
+        { "order": 5, "title": "Submit and track", "description": "Submit the application and follow its status in the system.", "offset_days": 0 }
+      ],
+      "timeline": [
+        { "event_date": "2026-01-10T00:00:00Z", "label": "Application period opens", "description": "General application period January 10 to February 20. The calendar does not state the year; the homepage promotes the 2026 cycle." },
+        { "event_date": "2026-02-20T00:00:00Z", "label": "Application period closes", "description": "General application period January 10 to February 20. The calendar does not state the year; the homepage promotes the 2026 cycle." }
+      ]
+    },
+    {
+      "slug": "australia-awards",
+      "deadline_at": "2027-04-28T00:00:00Z",
+      "url": "https://australiaawardsindonesia.org/content/31/12/important-dates",
+      "eligibility_summary": "Indonesian citizen residing in and applying from Indonesia; cannot be married or engaged to an Australian or New Zealand citizen or permanent resident; no long-term Australia Awards Scholarship in the previous four years; current-serving military personnel ineligible. Masters applicants must hold an undergraduate degree and PhD applicants a master's degree; applicants cannot apply for a qualification equivalent to or lower than one already held. GPA (4.0 scale): Masters 2.9, PhD 3.0, with 2.75 for equity target groups. English: IELTS 6.0 for Masters and 6.0 to 6.5 for PhD depending on targeting, with TOEFL/PTE equivalents; results must be valid on 1 January 2028.",
+      "benefits": "Full scholarship; the entitlement page was not reachable during research, so monetary amounts are unverified.",
+      "documents": [
+        { "name": "Passport copy or national ID", "is_required": true, "description": "KTP for Indonesian citizens, plus a passport for travel documentation.", "sort_order": 1 },
+        { "name": "Academic transcript", "is_required": true, "description": "Certified copy of the post-secondary or tertiary transcript.", "sort_order": 2 },
+        { "name": "Degree certificate", "is_required": true, "description": "Certified copy of the post-secondary or tertiary certificate.", "sort_order": 3 },
+        { "name": "English language test result", "is_required": true, "description": "IELTS, TOEFL, or PTE result; TOEFL prediction tests are not accepted.", "sort_order": 4 },
+        { "name": "Curriculum Vitae", "is_required": true, "description": "Current CV in English.", "sort_order": 5 },
+        { "name": "References", "is_required": true, "description": "Academic referee report(s) in English; Masters by Coursework needs a second work or organisation referee report.", "sort_order": 6 },
+        { "name": "Birth certificate", "is_required": true, "description": "Certified copy of the birth certificate.", "sort_order": 7 },
+        { "name": "KTP", "is_required": true, "description": "Indonesian national identity card.", "sort_order": 8 }
+      ],
+      "steps": [
+        { "order": 1, "title": "Check eligibility and requirements", "description": "Review the general requirements, priority fields of study, and English thresholds.", "offset_days": 0 },
+        { "order": 2, "title": "Prepare supporting documents", "description": "Collect certified copies of certificates and transcripts, KTP, birth certificate, CV, English test results, and referee reports. Missing an essential document leads to automatic rejection.", "offset_days": 0 },
+        { "order": 3, "title": "Submit the online application", "description": "Apply through the online application system during the opening window.", "offset_days": 0 },
+        { "order": 4, "title": "Selection", "description": "The selection process takes a minimum of four months from the deadline to conditional selection.", "offset_days": 0 },
+        { "order": 5, "title": "Receive the outcome", "description": "Conditional selection results are announced to applicants.", "offset_days": 0 }
+      ],
+      "timeline": [
+        { "event_date": "2027-02-01T00:00:00Z", "label": "Applications open", "description": "For study commencing in Australia in 2028." },
+        { "event_date": "2027-04-28T00:00:00Z", "label": "Applications close", "description": "11:00 WIB; late applications and documents will not be considered." }
+      ]
+    },
+    {
+      "slug": "qatar-university",
+      "deadline_at": "2026-11-11T00:00:00Z",
+      "url": "https://www.qu.edu.qa/ar/students/admission/scholarships",
+      "eligibility_summary": "International Admission Scholarship targets non-Qatari new undergraduate students with a high-school average of at least 95%; transfer, visiting, and second-degree students are excluded. Other schemes differ: HH Amir Excellence (Qatari graduates, at least 95%, fall only), Talented Admission (non-Qatari, high-school average at least 80% and grade 11-12 first term at least 80%, two recommendation letters, portfolio, interview), GCC Embassies (embassy nomination), and Distinguished Performance (current QU students with a GPA of at least 3.50/4.00 and 30 credit hours).",
+      "benefits": "International Admission, Recruitment, GCC Embassies, Talented, and HH Amir schemes include a tuition waiver and book waiver; international and HH Amir awards add a monthly stipend (500 QAR international, 1,000 QAR HH Amir), housing, annual flights, and university-sponsored residency.",
+      "documents": [
+        { "name": "Passport copy or national ID", "is_required": true, "description": "Valid passport or national identity document.", "sort_order": 1 },
+        { "name": "Academic transcript", "is_required": true, "description": "Original high-school transcript, mailed to Qatar University by international students.", "sort_order": 2 },
+        { "name": "Degree certificate", "is_required": false, "description": "High-school completion certificate; required for admission to the chosen programme.", "sort_order": 3 },
+        { "name": "English language test result", "is_required": false, "description": "Required for programmes taught in English; check the programme-specific requirements.", "sort_order": 4 },
+        { "name": "Curriculum Vitae", "is_required": false, "description": "Current CV; required for schemes that assess extracurricular or talent criteria.", "sort_order": 5 },
+        { "name": "References", "is_required": false, "description": "Two recommendation letters for the Talented Admission scheme.", "sort_order": 6 }
+      ],
+      "steps": [
+        { "order": 1, "title": "Apply for admission", "description": "Submit the online admission application through mybanner.qu.edu.qa.", "offset_days": 0 },
+        { "order": 2, "title": "Complete the scholarship application", "description": "Submit the Scholarship Application page inside the online admission application during the announced period.", "offset_days": 0 },
+        { "order": 3, "title": "Competitive evaluation", "description": "Applications are evaluated competitively after the deadline.", "offset_days": 0 },
+        { "order": 4, "title": "Receive the decision", "description": "Decisions are emailed to applicants.", "offset_days": 0 }
+      ],
+      "timeline": [
+        { "event_date": "2026-10-11T00:00:00Z", "label": "Spring 2027 applications open", "description": "Recruitment/Excellence, International Admission, and QU employees' children window." },
+        { "event_date": "2026-11-11T00:00:00Z", "label": "Spring 2027 applications close", "description": "Recruitment/Excellence, International Admission, and QU employees' children window." }
+      ]
+    }
+  ]
+}

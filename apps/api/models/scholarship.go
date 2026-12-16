@@ -58,4 +58,8 @@ type Scholarship struct {
 	UpdatedAt    time.Time `json:"updated_at"`
 
 	Source *Source `json:"source,omitzero" model:"belongs_to"`
+
+	Documents []DocumentRequirement `json:"documents,omitzero" model:"has_many"`
+	Steps     []ApplicationStep     `json:"steps,omitzero" model:"has_many"`
+	Timeline  []TimelineEvent       `json:"timeline,omitzero" model:"has_many"`
 }
