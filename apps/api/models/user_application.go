@@ -30,4 +30,8 @@ type UserApplication struct {
 
 	User        *User        `json:"user,omitzero" model:"belongs_to"`
 	Scholarship *Scholarship `json:"scholarship,omitzero" model:"belongs_to"`
+
+	// UserDocuments is the checklist seeded from the scholarship's document
+	// requirements. It is never serialized directly.
+	UserDocuments []UserDocument `json:"-" model:"has_many"`
 }
