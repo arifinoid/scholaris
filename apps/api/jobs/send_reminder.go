@@ -1,0 +1,97 @@
+package jobs
+
+import (
+	"context"
+	"fmt"
+	"time"
+
+	"go.laravel.com/date"
+	"go.laravel.com/db"
+	"go.laravel.com/mail"
+	"go.laravel.com/model"
+	"go.laravel.com/queue"
+
+	"app/mails"
+	"app/models"
+)
+
+// maxReminderAttempts is how many delivery attempts a reminder gets before it
+// is marked failed.
+const maxReminderAttempts = 3
+
+// SendReminder delivers one reminder over its channel and records the outcome.
+type SendReminder struct {
+	ReminderID int64
+}
+
+func (j SendReminder) Handle(ctx context.Context) error {
+	reminder, err := model.Find[models.Reminder](ctx, j.ReminderID)
+	if err != nil {
+		return err
+	}
+
+	application, err := model.Find[models.UserApplication](ctx, reminder.UserApplicationID)
+	if err != nil {
+		return err
+	}
+
+	user, err := model.Find[models.User](ctx, application.UserID)
+	if err != nil {
+		return err
+	}
+
+	scholarship, err := model.Find[models.Scholarship](ctx, application.ScholarshipID)
+	if err != nil {
+		return err
+	}
+
+	sendErr := deliverReminder(ctx, &reminder, &application, &user, &scholarship)
+	attempt := reminder.Attempts + 1
+
+	if sendErr != nil {
+		values := db.Values{
+			"attempts": attempt,
+			"error":    sendErr.Error(),
+		}
+		if attempt >= maxReminderAttempts {
+			values["status"] = string(models.ReminderFailed)
+		}
+
+		if err := model.Update(ctx, &reminder, values); err != nil {
+			return err
+		}
+
+		if attempt >= maxReminderAttempts {
+			return sendErr
+		}
+
+		return queue.Release(time.Duration(attempt) * time.Minute)
+	}
+
+	return model.Update(ctx, &reminder, db.Values{
+		"status":   string(models.ReminderSent),
+		"sent_at":  date.Now(ctx).UTC(),
+		"attempts": attempt,
+		"error":    nil,
+	})
+}
+
+func deliverReminder(ctx context.Context, reminder *models.Reminder, application *models.UserApplication, user *models.User, scholarship *models.Scholarship) error {
+	switch reminder.Channel {
+	case models.ChannelEmail:
+		return mail.Send(ctx, mails.DeadlineReminder{
+			User:        *user,
+			Scholarship: *scholarship,
+			Application: *application,
+		})
+	case models.ChannelInApp:
+		return model.Create(ctx, &models.Notification{
+			UserID: user.ID,
+			Kind:   string(models.NotificationDeadline),
+			Title:  mails.ReminderTitle(*scholarship, scholarship.DeadlineAt, reminder.TriggerAt),
+			Body:   mails.ReminderBody(*scholarship),
+		})
+	default:
+		return fmt.Errorf("reminders: unsupported channel %q", reminder.Channel)
+	}
+}

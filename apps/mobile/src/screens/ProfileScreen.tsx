@@ -2,10 +2,12 @@ import React from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { Switch as GluestackSwitch } from '@gluestack-ui/themed';
 import { useTranslation } from 'react-i18next';
 
 import { Button, Card, Chip, Screen } from '../components';
-import { logoutRequest, updateLocale } from '../api/auth';
+import { logoutRequest, updateLocale, useMe, useUpdateProfile } from '../api/auth';
+import type { ReminderOffsets } from '../api/types';
 import { LOCALES } from '../i18n';
 import { useLanguage } from '../i18n/LanguageProvider';
 import { useAuthStore } from '../store/authStore';
@@ -16,6 +18,24 @@ type Navigation = NativeStackNavigationProp<RootStackParamList>;
 
 const APP_VERSION = '0.1.0';
 
+/** Matches the API default (H-30 / H-7 / H-1 / at deadline). */
+const DEFAULT_REMINDER_OFFSETS: ReminderOffsets = [720, 168, 24, 0];
+
+const OFFSET_PRESETS = [
+  { hours: 720, labelKey: 'profile.offset_720' },
+  { hours: 168, labelKey: 'profile.offset_168' },
+  { hours: 24, labelKey: 'profile.offset_24' },
+  { hours: 0, labelKey: 'profile.offset_0' },
+] as const;
+
+const StyledSwitch = GluestackSwitch as unknown as React.ComponentType<{
+  value?: boolean;
+  onValueChange?: (value: boolean) => void;
+  disabled?: boolean;
+  testID?: string;
+  accessibilityLabel?: string;
+}>;
+
 export function ProfileScreen() {
   const { t } = useTranslation();
   const { locale, setLocale } = useLanguage();
@@ -25,6 +45,12 @@ export function ProfileScreen() {
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const clearSession = useAuthStore((state) => state.clearSession);
 
+  const me = useMe({ enabled: isAuthenticated });
+  const updateProfile = useUpdateProfile();
+
+  const remindersEnabled = me.data?.reminders_enabled ?? true;
+  const offsets = me.data?.reminder_offsets ?? DEFAULT_REMINDER_OFFSETS;
+
   const onLogout = async () => {
     try {
       // Revoke the token server-side; clear the local session either way.
@@ -33,6 +59,15 @@ export function ProfileScreen() {
       // Best-effort: a failed revoke must not trap the user in a session.
     }
     await clearSession();
+  };
+
+  const onToggleOffset = (hours: number) => {
+    // The API rejects an empty selection, so keep at least one preset active.
+    if (offsets.length === 1 && offsets.includes(hours)) return;
+    const next: ReminderOffsets = offsets.includes(hours)
+      ? offsets.filter((value) => value !== hours)
+      : [...offsets, hours].sort((a, b) => b - a);
+    updateProfile.mutate({ reminder_offsets: next });
   };
 
   return (
@@ -100,11 +135,47 @@ export function ProfileScreen() {
           </View>
         </Card>
 
-        <Card style={styles.card}>
-          <Text style={styles.sectionTitle}>{t('profile.settings')}</Text>
-          <Text style={styles.rowLabel}>{t('profile.notifications')}</Text>
-          <Text style={styles.rowValue}>{t('profile.reminders')}: H-30 / H-7 / H-1</Text>
-        </Card>
+        {isAuthenticated ? (
+          <Card style={styles.card}>
+            <Text style={styles.sectionTitle}>{t('profile.settings')}</Text>
+            <View style={styles.toggleRow}>
+              <View style={styles.toggleLabels}>
+                <Text style={styles.rowLabel}>{t('profile.reminders_enabled')}</Text>
+                <Text style={styles.rowHint}>{t('profile.reminders_hint')}</Text>
+              </View>
+              <StyledSwitch
+                value={remindersEnabled}
+                onValueChange={(next) => {
+                  updateProfile.mutate({ reminders_enabled: next });
+                }}
+                disabled={updateProfile.isPending || me.isLoading}
+                testID="reminders-enabled-switch"
+                accessibilityLabel={t('profile.reminders_enabled')}
+              />
+            </View>
+
+            <Text style={[styles.rowLabel, styles.offsetsLabel]}>
+              {t('profile.reminder_offsets')}
+            </Text>
+            <View style={styles.offsetRow}>
+              {OFFSET_PRESETS.map((preset) => (
+                <Chip
+                  key={preset.hours}
+                  label={t(preset.labelKey)}
+                  active={offsets.includes(preset.hours)}
+                  onPress={() => onToggleOffset(preset.hours)}
+                  testID={`offset-${preset.hours}`}
+                />
+              ))}
+            </View>
+
+            {updateProfile.isError ? (
+              <Text style={styles.errorText} testID="reminders-error">
+                {t('profile.reminders_error')}
+              </Text>
+            ) : null}
+          </Card>
+        ) : null}
 
         <Card style={styles.card}>
           <Text style={styles.sectionTitle}>{t('profile.about')}</Text>
@@ -158,10 +229,38 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 8,
   },
+  toggleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  toggleLabels: {
+    flex: 1,
+  },
   rowLabel: {
     fontSize: 15,
     fontWeight: '600',
     color: colors.textLight800,
+  },
+  rowHint: {
+    marginTop: 4,
+    fontSize: 13,
+    color: colors.textLight500,
+  },
+  offsetsLabel: {
+    marginTop: 16,
+    marginBottom: 8,
+  },
+  offsetRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  errorText: {
+    marginTop: 12,
+    fontSize: 13,
+    color: colors.error600,
   },
   rowValue: {
     marginTop: 4,

@@ -1,7 +1,13 @@
-import { useQuery, type UseQueryResult } from '@tanstack/react-query';
+import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type UseMutationResult,
+  type UseQueryResult,
+} from '@tanstack/react-query';
 
 import { apiRequest, unwrapData } from './client';
-import type { AuthSession, AuthUser } from './types';
+import type { AuthSession, AuthUser, UpdateProfileInput } from './types';
 
 export const authKeys = {
   all: ['auth'] as const,
@@ -15,23 +21,40 @@ export async function fetchMe(): Promise<AuthUser> {
 }
 
 /**
- * `PATCH /me` — persists the preferred locale server-side. The API returns
- * the updated user resource.
+ * `PATCH /me` — persists locale and/or reminder preferences server-side. The
+ * API returns the updated user resource.
  */
-export async function updateLocale(locale: string): Promise<AuthUser> {
+export async function updateProfile(patch: UpdateProfileInput): Promise<AuthUser> {
   const payload = await apiRequest<AuthUser | { data: AuthUser }>('/me', {
     method: 'PATCH',
-    body: { locale },
+    body: patch,
   });
   return unwrapData(payload);
 }
 
+/** Convenience wrapper for the locale-only patch used by the language chips. */
+export async function updateLocale(locale: string): Promise<AuthUser> {
+  return updateProfile({ locale });
+}
+
 /** Reactive profile query. Requires a bearer token; disabled for guests. */
-export function useMe(): UseQueryResult<AuthUser, Error> {
+export function useMe(options: { enabled?: boolean } = {}): UseQueryResult<AuthUser, Error> {
   return useQuery({
     queryKey: authKeys.me,
     queryFn: fetchMe,
     staleTime: 5 * 60_000,
+    enabled: options.enabled,
+  });
+}
+
+/** Persists profile changes and refreshes the cached `GET /me` query. */
+export function useUpdateProfile(): UseMutationResult<AuthUser, Error, UpdateProfileInput> {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: updateProfile,
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: authKeys.me });
+    },
   });
 }
 

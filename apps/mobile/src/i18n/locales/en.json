@@ -18,6 +18,7 @@
   "nav": {
     "directory": "Directory",
     "tracker": "Tracker",
+    "notifications": "Notifications",
     "profile": "Profile"
   },
   "language": {
@@ -113,6 +114,18 @@
     "guest_hint": "Sign in to save and track your scholarship applications.",
     "login": "Sign in"
   },
+  "notifications": {
+    "title": "Notifications",
+    "subtitle": "Reminders and updates for your applications",
+    "empty": "No notifications yet",
+    "empty_hint": "Deadline reminders will appear here.",
+    "error_hint": "Unable to load notifications. Check your connection.",
+    "not_found_hint": "Notification not found.",
+    "guest_title": "You are not signed in",
+    "guest_hint": "Sign in to see notifications and reminders.",
+    "login": "Sign in",
+    "unread": "Unread"
+  },
   "application_detail": {
     "title": "Application Detail",
     "not_found": "Application not found",
@@ -152,6 +165,14 @@
     "settings": "Settings",
     "notifications": "Notifications",
     "reminders": "Reminders",
+    "reminders_enabled": "Deadline reminders",
+    "reminders_hint": "Get email and in-app notifications before each deadline.",
+    "reminder_offsets": "Reminder times",
+    "offset_720": "H-30",
+    "offset_168": "H-7",
+    "offset_24": "H-1",
+    "offset_0": "At deadline",
+    "reminders_error": "Could not save reminder settings.",
     "about": "About this app",
     "version": "Version"
   },

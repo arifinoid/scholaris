@@ -1,6 +1,7 @@
 export type MainTabParamList = {
   Directory: undefined;
   Tracker: undefined;
+  Notifications: undefined;
   Profile: undefined;
 };
 

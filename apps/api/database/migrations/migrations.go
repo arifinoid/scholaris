@@ -18,4 +18,5 @@ var All = []db.Migration{
 	{Name: "0001_01_01_000019_create_notifications_table", Run: createNotificationsTable},
 	{Name: "0001_01_01_000020_create_reminders_table", Run: createRemindersTable},
 	{Name: "0001_01_01_000021_create_correction_reports_table", Run: createCorrectionReportsTable},
+	{Name: "0001_01_01_000022_add_reminder_preferences_to_users_table", Run: addReminderPreferencesToUsersTable},
 }

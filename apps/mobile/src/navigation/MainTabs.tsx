@@ -2,11 +2,12 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { AtSignIcon, CheckIcon, GlobeIcon } from '@gluestack-ui/themed';
+import { AtSignIcon, BellIcon, CheckIcon, GlobeIcon } from '@gluestack-ui/themed';
 
 import { colors } from '../theme/tokens';
 import { DirectoryScreen } from '../screens/DirectoryScreen';
 import { TrackerScreen } from '../screens/TrackerScreen';
+import { NotificationCenterScreen } from '../screens/NotificationCenterScreen';
 import { ProfileScreen } from '../screens/ProfileScreen';
 import type { MainTabParamList, TabName } from './types';
 
@@ -15,6 +16,7 @@ const Tab = createBottomTabNavigator<MainTabParamList>();
 const tabIcons: Record<TabName, React.ComponentType<{ color: string; size?: number }>> = {
   Directory: GlobeIcon as unknown as React.ComponentType<{ color: string; size?: number }>,
   Tracker: CheckIcon as unknown as React.ComponentType<{ color: string; size?: number }>,
+  Notifications: BellIcon as unknown as React.ComponentType<{ color: string; size?: number }>,
   Profile: AtSignIcon as unknown as React.ComponentType<{ color: string; size?: number }>,
 };
 
@@ -50,6 +52,14 @@ export function MainTabs() {
         name="Tracker"
         component={TrackerScreen}
         options={{ title: t('nav.tracker'), tabBarButtonTestID: 'tab-tracker' }}
+      />
+      <Tab.Screen
+        name="Notifications"
+        component={NotificationCenterScreen}
+        options={{
+          title: t('nav.notifications'),
+          tabBarButtonTestID: 'tab-notifications',
+        }}
       />
       <Tab.Screen
         name="Profile"
