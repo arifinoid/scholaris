@@ -189,6 +189,11 @@ broken screen.
   reminder is only queued while `users.reminders_enabled` is true and the
   application is not `withdrawn`. A row created before the user opted out or
   withdrew would otherwise still be delivered.
+- **A reminder reaches the user once.** `DispatchReminders` claims a row with
+  `dispatched_at` and rolls the claim back if queueing fails, which can queue
+  the same reminder twice; `SendReminder` therefore returns early when the row
+  is already `sent`, so the duplicate delivers nothing. The residual window is
+  two copies running concurrently, both reading `pending`.
 - Retry with backoff + `error`/`attempts`; dead-letter after 3 tries. The job
   must declare that budget: `SendReminder.JobOptions()` returns
   `queue.Options{Tries: 3}`. The worker abandons a job once its reserved attempt
