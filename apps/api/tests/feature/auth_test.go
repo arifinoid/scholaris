@@ -32,6 +32,30 @@ func TestUsersCanLogInWithValidCredentials(t *testing.T) {
 	}).AssertOK().AssertJSONPathWhere("token", func(token string) bool { return token != "" })
 }
 
+func TestLoginReturnsTheSameUserShapeAsTheProfile(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+
+	loggedIn := client.PostJSON("/api/v1/auth/login", map[string]any{
+		"email":    user.Email,
+		"password": "password",
+	}).AssertOK()
+
+	// Login and GET /me return one shape, without the account bookkeeping the
+	// full model would carry.
+	loggedIn.AssertExactJSONStructure(map[string]any{
+		"user":  []any{"id", "name", "email", "locale", "role", "reminders_enabled", "reminder_offsets"},
+		"token": nil,
+	})
+
+	client.WithToken(loggedIn.JSON[map[string]any]()["token"].(string)).
+		GetJSON("/api/v1/me").
+		AssertOK().
+		AssertExactJSONStructure(map[string]any{
+			"data": []any{"id", "name", "email", "locale", "role", "reminders_enabled", "reminder_offsets"},
+		})
+}
+
 func TestInvalidCredentialsAreRejected(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)

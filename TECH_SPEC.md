@@ -172,6 +172,12 @@ Admin (role `admin`, role-gated UI inside the same app):
 
 - `auth.Session` middleware for any server-rendered pages; passwords hashed; remember-me supported.
 - **RN clients use a stateless Bearer token guard** we implement: `personal_access_tokens` table + middleware that resolves the user from the token. Tokens revocable per user.
+- Login, registration, and `GET /me` return the **same** user resource
+  (`id, name, email, locale, role, reminders_enabled, reminder_offsets`) — the
+  account bookkeeping (`email_verified_at`, `google_id`, timestamps) stays out of
+  every client payload.
+- Scholarship detail nests `documents`, `steps`, and `timeline`, each carrying
+  its `scholarship_id`, and exposes `source_id` on the scholarship itself.
 - Google login via Laravel's social login support.
 - Roles stored on `User`; admin actions guarded by an ability/authorization check.
 - Rate limiting, counted per client: auth **20/min per IP**, failed logins

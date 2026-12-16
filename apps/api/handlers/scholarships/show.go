@@ -19,26 +19,29 @@ type sourceDetail struct {
 }
 
 type documentDetail struct {
-	ID          int64   `json:"id"`
-	Name        string  `json:"name"`
-	IsRequired  bool    `json:"is_required"`
-	Description *string `json:"description"`
-	SortOrder   int     `json:"sort_order"`
+	ID            int64   `json:"id"`
+	ScholarshipID int64   `json:"scholarship_id"`
+	Name          string  `json:"name"`
+	IsRequired    bool    `json:"is_required"`
+	Description   *string `json:"description"`
+	SortOrder     int     `json:"sort_order"`
 }
 
 type stepDetail struct {
-	ID          int64   `json:"id"`
-	Order       int     `json:"order"`
-	Title       string  `json:"title"`
-	Description *string `json:"description"`
-	OffsetDays  int     `json:"offset_days"`
+	ID            int64   `json:"id"`
+	ScholarshipID int64   `json:"scholarship_id"`
+	Order         int     `json:"order"`
+	Title         string  `json:"title"`
+	Description   *string `json:"description"`
+	OffsetDays    int     `json:"offset_days"`
 }
 
 type timelineDetail struct {
-	ID          int64      `json:"id"`
-	EventDate   *time.Time `json:"event_date"`
-	Label       string     `json:"label"`
-	Description *string    `json:"description"`
+	ID            int64      `json:"id"`
+	ScholarshipID int64      `json:"scholarship_id"`
+	EventDate     *time.Time `json:"event_date"`
+	Label         string     `json:"label"`
+	Description   *string    `json:"description"`
 }
 
 type detail struct {
@@ -57,6 +60,7 @@ type detail struct {
 	EligibilitySummary *string                  `json:"eligibility_summary"`
 	Benefits           *string                  `json:"benefits"`
 	URL                *string                  `json:"url"`
+	SourceID           *int64                   `json:"source_id"`
 	StaleFlag          bool                     `json:"stale_flag"`
 	VerifiedAt         *time.Time               `json:"verified_at"`
 	CreatedAt          time.Time                `json:"created_at"`
@@ -112,6 +116,7 @@ func detailResource(s *models.Scholarship) detail {
 		EligibilitySummary: s.EligibilitySummary,
 		Benefits:           s.Benefits,
 		URL:                s.URL,
+		SourceID:           s.SourceID,
 		StaleFlag:          s.StaleFlag,
 		VerifiedAt:         s.VerifiedAt,
 		CreatedAt:          s.CreatedAt,
@@ -134,30 +139,33 @@ func detailResource(s *models.Scholarship) detail {
 
 	for _, document := range s.Documents {
 		d.Documents = append(d.Documents, documentDetail{
-			ID:          document.ID,
-			Name:        document.Name,
-			IsRequired:  document.IsRequired,
-			Description: document.Description,
-			SortOrder:   document.SortOrder,
+			ID:            document.ID,
+			ScholarshipID: document.ScholarshipID,
+			Name:          document.Name,
+			IsRequired:    document.IsRequired,
+			Description:   document.Description,
+			SortOrder:     document.SortOrder,
 		})
 	}
 
 	for _, step := range s.Steps {
 		d.Steps = append(d.Steps, stepDetail{
-			ID:          step.ID,
-			Order:       step.Order,
-			Title:       step.Title,
-			Description: step.Description,
-			OffsetDays:  step.OffsetDays,
+			ID:            step.ID,
+			ScholarshipID: step.ScholarshipID,
+			Order:         step.Order,
+			Title:         step.Title,
+			Description:   step.Description,
+			OffsetDays:    step.OffsetDays,
 		})
 	}
 
 	for _, event := range s.Timeline {
 		d.Timeline = append(d.Timeline, timelineDetail{
-			ID:          event.ID,
-			EventDate:   event.EventDate,
-			Label:       event.Label,
-			Description: event.Description,
+			ID:            event.ID,
+			ScholarshipID: event.ScholarshipID,
+			EventDate:     event.EventDate,
+			Label:         event.Label,
+			Description:   event.Description,
 		})
 	}
 

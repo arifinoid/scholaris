@@ -34,9 +34,10 @@ func TestTheScholarshipDetailReturnsItsRelations(t *testing.T) {
 				"created_at":          nil,
 				"updated_at":          nil,
 				"source":              []any{"id", "name", "url", "country", "health_status", "last_scraped_at"},
-				"documents":           map[string]any{"*": []any{"id", "name", "is_required", "description", "sort_order"}},
-				"steps":               map[string]any{"*": []any{"id", "order", "title", "description", "offset_days"}},
-				"timeline":            map[string]any{"*": []any{"id", "event_date", "label", "description"}},
+				"source_id":           nil,
+				"documents":           map[string]any{"*": []any{"id", "scholarship_id", "name", "is_required", "description", "sort_order"}},
+				"steps":               map[string]any{"*": []any{"id", "scholarship_id", "order", "title", "description", "offset_days"}},
+				"timeline":            map[string]any{"*": []any{"id", "scholarship_id", "event_date", "label", "description"}},
 			},
 		}).
 		AssertJSONPath("data.slug", "stipendium-hungaricum").

@@ -11,17 +11,6 @@ import (
 	"app/models"
 )
 
-// meResource is the public representation of the signed-in user.
-type meResource struct {
-	ID               int64           `json:"id"`
-	Name             string          `json:"name"`
-	Email            string          `json:"email"`
-	Locale           string          `json:"locale"`
-	Role             models.UserRole `json:"role"`
-	RemindersEnabled bool            `json:"reminders_enabled"`
-	ReminderOffsets  []int           `json:"reminder_offsets"`
-}
-
 // UpdateMe is the profile update payload. Every field is optional; only the
 // fields the request sends are written.
 type UpdateMe struct {
@@ -50,7 +39,7 @@ func current(r *web.Request) *models.User {
 
 // ProfileShow returns the signed-in user's profile.
 func ProfileShow(r *web.Request) *web.Response {
-	return web.JSON(map[string]any{"data": serializeMe(current(r))})
+	return web.JSON(map[string]any{"data": current(r).Resource()})
 }
 
 // ProfileUpdate changes the signed-in user's locale and reminder preferences.
@@ -79,17 +68,5 @@ func ProfileUpdate(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return web.JSON(map[string]any{"data": serializeMe(&updated)})
-}
-
-func serializeMe(user *models.User) meResource {
-	return meResource{
-		ID:               user.ID,
-		Name:             user.Name,
-		Email:            user.Email,
-		Locale:           user.Locale,
-		Role:             user.Role,
-		RemindersEnabled: user.RemindersEnabled,
-		ReminderOffsets:  user.ReminderOffsetList(),
-	}
+	return web.JSON(map[string]any{"data": updated.Resource()})
 }
