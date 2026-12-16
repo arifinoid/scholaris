@@ -23,36 +23,39 @@ func API(route *routing.Router, cfg *config.Config) {
 	route.Get("/scholarships/{slug}", scholarships.Show)
 	route.Get("/meta/filters", meta.Filters)
 
-	route.Post("/auth/register", authhttp.Register)
-	route.Post("/auth/login", authhttp.Login)
-	route.Post("/auth/logout", authhttp.Logout).Middleware(auth.Via(authhttp.BearerToken))
-	route.Get("/auth/google", authhttp.Google)
-	route.Get("/auth/google/callback", authhttp.GoogleCallback)
+	authn := route.Prefix("/auth").Middleware(throttle(20, "auth"))
+	authn.Post("/register", authhttp.Register)
+	authn.Post("/login", authhttp.Login)
+	authn.Post("/logout", authhttp.Logout).Middleware(auth.Via(authhttp.BearerToken))
+	authn.Get("/google", authhttp.Google)
+	authn.Get("/google/callback", authhttp.GoogleCallback)
 
 	me := route.Prefix("/me").
 		Middleware(auth.Via(authhttp.BearerToken), web.MiddlewareFunc(middleware.RequireAuth))
+	meWrites := me.Middleware(throttle(120, "me"))
 
 	me.Get("/", mehttp.ProfileShow)
-	me.Patch("/", mehttp.ProfileUpdate)
+	meWrites.Patch("/", mehttp.ProfileUpdate)
 
 	me.Get("/applications", mehttp.ApplicationIndex)
-	me.Post("/applications", mehttp.ApplicationStore)
+	meWrites.Post("/applications", mehttp.ApplicationStore)
 	me.Get("/applications/{id}", mehttp.ApplicationShow)
-	me.Patch("/applications/{id}", mehttp.ApplicationUpdate)
-	me.Delete("/applications/{id}", mehttp.ApplicationDestroy)
+	meWrites.Patch("/applications/{id}", mehttp.ApplicationUpdate)
+	meWrites.Delete("/applications/{id}", mehttp.ApplicationDestroy)
 	me.Get("/applications/{id}/documents", mehttp.ApplicationDocuments)
 
 	me.Get("/documents/{id}", mehttp.DocumentShow)
 	me.Get("/documents/{id}/download", mehttp.DocumentDownload)
-	me.Patch("/documents/{id}", mehttp.DocumentUpdate)
-	me.Post("/documents/{id}/upload", mehttp.DocumentUpload)
-	me.Delete("/documents/{id}/upload", mehttp.DocumentUploadDestroy)
+	meWrites.Patch("/documents/{id}", mehttp.DocumentUpdate)
+	uploads := meWrites.Middleware(throttle(30, "uploads"))
+	uploads.Post("/documents/{id}/upload", mehttp.DocumentUpload)
+	uploads.Delete("/documents/{id}/upload", mehttp.DocumentUploadDestroy)
 
 	me.Get("/notifications", mehttp.NotificationIndex)
-	me.Post("/notifications/{id}/read", mehttp.NotificationRead)
+	meWrites.Post("/notifications/{id}/read", mehttp.NotificationRead)
 
 	admin := route.Prefix("/admin").
-		Middleware(auth.Via(authhttp.BearerToken), web.MiddlewareFunc(middleware.RequireAdmin))
+		Middleware(auth.Via(authhttp.BearerToken), web.MiddlewareFunc(middleware.RequireAdmin), throttle(120, "admin"))
 
 	admin.Get("/ping", adminhttp.Ping)
 
