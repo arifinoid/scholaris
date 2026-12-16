@@ -16,6 +16,9 @@ export function Chip({ label, active = false, onPress, testID }: ChipProps) {
       onPress={onPress}
       testID={testID}
       accessibilityRole="button"
+      // `accessibilityState.selected` is not forwarded by react-native-web and
+      // is not valid for role=button; `aria-pressed` is the web-safe mapping.
+      aria-pressed={active}
       accessibilityState={{ selected: active }}
       style={({ pressed }) => [
         styles.base,

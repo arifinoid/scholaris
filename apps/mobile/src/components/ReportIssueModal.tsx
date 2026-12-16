@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
@@ -44,6 +44,17 @@ export function ReportIssueModal({
   const [messageError, setMessageError] = useState<string | undefined>(undefined);
   const [formError, setFormError] = useState<string | undefined>(undefined);
   const [submitted, setSubmitted] = useState(false);
+
+  // The dialog is named by its title; on submit the focused button unmounts,
+  // so move focus to the success message instead of dropping it to the body.
+  const titleId = React.useId();
+  const successRef = React.useRef<React.ComponentRef<typeof View> | null>(null);
+
+  useEffect(() => {
+    if (submitted) {
+      successRef.current?.focus();
+    }
+  }, [submitted]);
 
   // Re-open with a clean form so one report never leaks into the next.
   useEffect(() => {
@@ -120,10 +131,17 @@ export function ReportIssueModal({
   return (
     <Modal visible={visible} onRequestClose={onClose} transparent animationType="fade">
       <View style={styles.backdrop}>
-        <View style={styles.dialog} testID="report-modal">
-          <Text style={styles.title}>{t('report.title')}</Text>
+        <View
+          style={styles.dialog}
+          testID="report-modal"
+          accessibilityViewIsModal
+          aria-labelledby={titleId}
+        >
+          <Text style={styles.title} nativeID={titleId}>
+            {t('report.title')}
+          </Text>
           {submitted ? (
-            <View>
+            <View ref={successRef} tabIndex={-1} accessibilityLiveRegion="polite">
               <Text style={styles.successText} testID="report-success">
                 {t('report.success')}
               </Text>

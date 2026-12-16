@@ -122,6 +122,8 @@ export function DirectoryScreen() {
         showsHorizontalScrollIndicator={false}
         style={styles.filterRow}
         contentContainerStyle={styles.filterContent}
+        accessibilityRole="group"
+        accessibilityLabel={t('directory.filter_country')}
       >
         <Chip
           label={t('directory.filter_all')}
@@ -145,6 +147,8 @@ export function DirectoryScreen() {
         showsHorizontalScrollIndicator={false}
         style={styles.filterRow}
         contentContainerStyle={styles.filterContent}
+        accessibilityRole="group"
+        accessibilityLabel={t('directory.filter_level')}
       >
         <Chip
           label={t('directory.filter_all')}
@@ -168,6 +172,8 @@ export function DirectoryScreen() {
         showsHorizontalScrollIndicator={false}
         style={styles.filterRow}
         contentContainerStyle={styles.filterContent}
+        accessibilityRole="group"
+        accessibilityLabel={t('directory.filter_status')}
       >
         <Chip
           label={t('directory.filter_all')}
@@ -353,7 +359,7 @@ const styles = StyleSheet.create({
   },
   cardMetaDot: {
     fontSize: 13,
-    color: colors.textLight400,
+    color: colors.textLight600,
   },
   deadline: {
     marginTop: 8,

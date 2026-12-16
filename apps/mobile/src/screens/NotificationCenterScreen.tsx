@@ -115,6 +115,9 @@ export function NotificationCenterScreen() {
               }}
               style={unread ? styles.unreadCard : styles.readCard}
               testID={`notification-${item.id}`}
+              accessibilityLabel={
+                unread ? `${item.title}, ${t('notifications.unread')}` : item.title
+              }
             >
               <View style={styles.row}>
                 <View style={styles.rowMain}>
@@ -123,11 +126,9 @@ export function NotificationCenterScreen() {
                   <Text style={styles.meta}>{formatDate(item.created_at, locale)}</Text>
                 </View>
                 {unread ? (
-                  <View
-                    testID={`notification-unread-${item.id}`}
-                    style={styles.unreadDot}
-                    accessibilityLabel={t('notifications.unread')}
-                  />
+                  // The unread state is announced through the card's label; the
+                  // dot is decorative and must not add a second, child label.
+                  <View testID={`notification-unread-${item.id}`} style={styles.unreadDot} />
                 ) : null}
               </View>
             </Card>
@@ -192,7 +193,7 @@ const styles = StyleSheet.create({
   meta: {
     marginTop: 6,
     fontSize: 12,
-    color: colors.textLight500,
+    color: colors.textLight600,
   },
   unreadDot: {
     width: 10,

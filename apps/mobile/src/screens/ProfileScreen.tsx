@@ -36,6 +36,7 @@ const StyledSwitch = GluestackSwitch as unknown as React.ComponentType<{
   disabled?: boolean;
   testID?: string;
   accessibilityLabel?: string;
+  _web?: Record<string, unknown>;
 }>;
 
 export function ProfileScreen() {
@@ -157,6 +158,15 @@ export function ProfileScreen() {
                 disabled={updateProfile.isPending || me.isLoading}
                 testID="reminders-enabled-switch"
                 accessibilityLabel={t('profile.reminders_enabled')}
+                // gluestack's Switch zeroes the web focus ring; restore a
+                // visible indicator for keyboard users.
+                _web={{
+                  ':focusVisible': {
+                    outlineWidth: 2,
+                    outlineColor: '$primary700',
+                    outlineStyle: 'solid',
+                  },
+                }}
               />
             </View>
 

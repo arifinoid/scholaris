@@ -75,7 +75,9 @@ export function ApplicationDetailScreen() {
   const { data: documents } = useApplicationDocuments(id);
 
   const [notes, setNotes] = useState(application?.notes ?? '');
-  const [notice, setNotice] = useState<string | undefined>(undefined);
+  const [notice, setNotice] = useState<{ text: string; tone: 'success' | 'error' } | undefined>(
+    undefined,
+  );
   const [uploadError, setUploadError] = useState<Record<number, string | undefined>>({});
 
   useEffect(() => {
@@ -153,8 +155,9 @@ export function ApplicationDetailScreen() {
     updateApplication.mutate(
       { id: application.id, patch: { status } },
       {
-        onSuccess: () => setNotice(t('application_detail.status_updated')),
-        onError: () => setNotice(t('common.error')),
+        onSuccess: () =>
+          setNotice({ text: t('application_detail.status_updated'), tone: 'success' }),
+        onError: () => setNotice({ text: t('common.error'), tone: 'error' }),
       },
     );
   };
@@ -163,8 +166,8 @@ export function ApplicationDetailScreen() {
     updateApplication.mutate(
       { id: application.id, patch: { notes } },
       {
-        onSuccess: () => setNotice(t('application_detail.notes_saved')),
-        onError: () => setNotice(t('common.error')),
+        onSuccess: () => setNotice({ text: t('application_detail.notes_saved'), tone: 'success' }),
+        onError: () => setNotice({ text: t('common.error'), tone: 'error' }),
       },
     );
   };
@@ -173,7 +176,7 @@ export function ApplicationDetailScreen() {
     updateDocument.mutate(
       { id: documentId, patch: { status } },
       {
-        onError: () => setNotice(t('common.error')),
+        onError: () => setNotice({ text: t('common.error'), tone: 'error' }),
       },
     );
   };
@@ -227,7 +230,7 @@ export function ApplicationDetailScreen() {
 
   const onRemoveUpload = (documentId: number) => {
     removeUpload.mutate(documentId, {
-      onError: () => setNotice(t('common.error')),
+      onError: () => setNotice({ text: t('common.error'), tone: 'error' }),
     });
   };
 
@@ -351,7 +354,7 @@ export function ApplicationDetailScreen() {
                           : t('application_detail.upload')
                       }
                       variant="outline"
-                      size="sm"
+                      size="md"
                       loading={uploadDocument.isPending}
                       disabled={uploadDocument.isPending}
                       onPress={() => {
@@ -363,7 +366,7 @@ export function ApplicationDetailScreen() {
                       <Button
                         label={t('application_detail.remove_upload')}
                         variant="ghost"
-                        size="sm"
+                        size="md"
                         onPress={() => onRemoveUpload(doc.id)}
                         testID={`document-remove-${doc.id}`}
                       />
@@ -384,8 +387,15 @@ export function ApplicationDetailScreen() {
         )}
 
         {notice ? (
-          <Text style={styles.notice} testID="application-notice">
-            {notice}
+          <Text
+            style={[
+              styles.notice,
+              notice.tone === 'error' ? styles.noticeError : styles.noticeSuccess,
+            ]}
+            testID="application-notice"
+            accessibilityLiveRegion="polite"
+          >
+            {notice.text}
           </Text>
         ) : null}
       </ScrollView>
@@ -495,7 +505,12 @@ const styles = StyleSheet.create({
   notice: {
     marginTop: 12,
     fontSize: 13,
+  },
+  noticeSuccess: {
     color: colors.success700,
+  },
+  noticeError: {
+    color: colors.error600,
   },
   centerAction: {
     alignSelf: 'center',

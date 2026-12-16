@@ -72,9 +72,18 @@ export function LoginScreen() {
             value={password}
             onChangeText={setPassword}
             secureTextEntry
-            errorText={error}
             testID="login-password"
           />
+          {error ? (
+            <Text
+              style={styles.errorText}
+              testID="login-error"
+              accessibilityRole="alert"
+              accessibilityLiveRegion="polite"
+            >
+              {error}
+            </Text>
+          ) : null}
           {notice ? <Text style={styles.notice}>{notice}</Text> : null}
           <View style={styles.actionRow}>
             <Button
@@ -136,6 +145,11 @@ const styles = StyleSheet.create({
     height: 1,
     backgroundColor: colors.borderLight200,
     marginVertical: 16,
+  },
+  errorText: {
+    marginTop: 8,
+    fontSize: 13,
+    color: colors.error600,
   },
   notice: {
     marginTop: 8,
