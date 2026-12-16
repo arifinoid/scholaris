@@ -170,6 +170,11 @@ broken screen.
 
 - Offsets configurable per user: default H-30, H-7, H-1 (plus "at deadline").
 - A scheduled job generates `reminder` rows ahead of time; the queue worker sends them and marks `sent`. Idempotent by `(application, trigger_at, channel)`.
+- Generation runs **every minute**, matching dispatch. A row is created only for
+  a trigger still in the future, so a slower cadence silently drops reminders:
+  on a daily schedule, a user who saved a scholarship an hour before its
+  deadline (after that day's run) got nothing. `commands/schedule_test.go` pins
+  both expressions.
 - **Channels:** email (Laravel mailables, queued), push (Expo Push → FCM/APNs; web push VAPID), in-app (`Notification` table).
 - A push reminder row is generated only for a user who has a `PushToken`; with `EXPO_PUSH_ENABLED=false` a push reminder falls back to an in-app notification. Tokens Expo rejects (`DeviceNotRegistered`) are deleted.
 - Retry with backoff + `error`/`attempts`; dead-letter after N tries.
