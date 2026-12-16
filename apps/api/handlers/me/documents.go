@@ -1,16 +1,18 @@
 package me
 
 import (
-	"fmt"
 	"net/http"
+	"path/filepath"
+	"strings"
+	"unicode"
 
 	"go.laravel.com/db"
 	"go.laravel.com/model"
-	"go.laravel.com/storage"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/filestore"
 	"app/models"
 )
 
@@ -70,6 +72,20 @@ func DocumentShow(r *web.Request) *web.Response {
 	return web.JSON(map[string]any{"data": serializeDocument(document)})
 }
 
+// DocumentDownload streams one of the signed-in user's stored documents.
+func DocumentDownload(r *web.Request) *web.Response {
+	document, fail := ownedDocument(r, r.PathValue("id"))
+	if fail != nil {
+		return fail
+	}
+
+	if document.FilePath == nil || *document.FilePath == "" {
+		return web.Abort(http.StatusNotFound)
+	}
+
+	return filestore.Download(r, *document.FilePath, downloadName(document))
+}
+
 // DocumentUpdate changes a document's status or note.
 func DocumentUpdate(r *web.Request) *web.Response {
 	document, fail := ownedDocument(r, r.PathValue("id"))
@@ -106,9 +122,9 @@ func DocumentUpload(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	deleteFile(r, document.FilePath)
+	filestore.Delete(r, document.FilePath)
 
-	path, err := form.File.Store(r, storage.From(r), fmt.Sprintf("documents/%d/%d", user.ID, document.UserApplicationID))
+	path, err := filestore.Store(r, user.ID, document.UserApplicationID, form.File)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -131,7 +147,7 @@ func DocumentUploadDestroy(r *web.Request) *web.Response {
 		return fail
 	}
 
-	deleteFile(r, document.FilePath)
+	filestore.Delete(r, document.FilePath)
 
 	if err := model.Update(r, &document, db.Values{
 		"file_path": nil,
@@ -164,10 +180,25 @@ func ownedDocument(r *web.Request, id string) (models.UserDocument, *web.Respons
 	return document, nil
 }
 
-func deleteFile(r *web.Request, path *string) {
-	if path == nil || *path == "" {
-		return
+// downloadName builds a meaningful attachment filename from the document
+// requirement's name plus the extension of the stored path (the stored base
+// name is a random key). Strip `/`, `\` and control characters; if nothing
+// usable is left, fall back to filepath.Base(path).
+func downloadName(document models.UserDocument) string {
+	var builder strings.Builder
+	if document.DocumentRequirement != nil {
+		for _, char := range document.DocumentRequirement.Name {
+			if char == '/' || char == '\\' || unicode.IsControl(char) {
+				continue
+			}
+
+			builder.WriteRune(char)
+		}
 	}
 
-	_ = storage.Delete(r, *path)
+	if name := builder.String(); name != "" {
+		return name + filepath.Ext(*document.FilePath)
+	}
+
+	return filepath.Base(*document.FilePath)
 }

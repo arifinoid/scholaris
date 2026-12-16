@@ -43,6 +43,7 @@ func API(route *routing.Router, cfg *config.Config) {
 	me.Get("/applications/{id}/documents", mehttp.ApplicationDocuments)
 
 	me.Get("/documents/{id}", mehttp.DocumentShow)
+	me.Get("/documents/{id}/download", mehttp.DocumentDownload)
 	me.Patch("/documents/{id}", mehttp.DocumentUpdate)
 	me.Post("/documents/{id}/upload", mehttp.DocumentUpload)
 	me.Delete("/documents/{id}/upload", mehttp.DocumentUploadDestroy)
