@@ -69,5 +69,9 @@ bun run build
 
 ## Workflow Notes
 
+- **Work in the delivery loop** (ADR 0005): plan → test → implement → review → verify → remember → improve. A step is not done until its evidence exists; `docs/qa/qa-gate.md` is the checklist.
+- **Verification is the lead's job.** An agent report is a claim, not evidence — re-run the gates (`gofmt`/`build`/`vet`/`test`/`lint`/`build:web`) and paste the output.
+- **Review by perspective**, not once: correctness/domain, security, accessibility, API design.
 - Keep PRD/TECH_SPEC/ROADMAP in sync when scope or architecture changes; add an ADR in `docs/adr/` for significant decisions.
 - Verify before reporting: include concrete numbers/endpoints/test output rather than prose.
+- Declare follow-ups in the PR body; never defer silently.
