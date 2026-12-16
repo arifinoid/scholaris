@@ -61,6 +61,28 @@ in
       description = "Manage a local MinIO instance for document storage.";
     };
 
+    # Where user documents live. "minio" manages a local MinIO service, which
+    # is what self-hosted staging uses; "r2" points at a Cloudflare R2 bucket
+    # for production. Both are S3-compatible, so the application code is the
+    # same and only the endpoint, region and credentials differ.
+    storageProvider = lib.mkOption {
+      type = lib.types.enum [ "minio" "r2" ];
+      default = "minio";
+      description = "Object storage backend for user documents.";
+    };
+
+    r2AccountID = lib.mkOption {
+      type = lib.types.str;
+      default = "";
+      description = "Cloudflare account id, used to build the R2 S3 endpoint.";
+    };
+
+    r2Bucket = lib.mkOption {
+      type = lib.types.str;
+      default = "scholaris";
+      description = "Cloudflare R2 bucket for user documents.";
+    };
+
     # Binary path inside the release directory. The deploy job must place the
     # built executable here.
     binary = lib.mkOption {
@@ -96,7 +118,7 @@ in
     };
 
     # ---- MinIO (S3-compatible document storage) ---------------------------
-    services.minio = lib.mkIf cfg.enableMinio {
+    services.minio = lib.mkIf (cfg.enableMinio && cfg.storageProvider == "minio") {
       enable = true;
       rootCredentialsFile = config.sops.secrets."scholaris-minio-root".path;
       listenAddress = "127.0.0.1:9000";
@@ -105,7 +127,7 @@ in
     };
 
     # MinIO reads MINIO_ROOT_USER / MINIO_ROOT_PASSWORD from this file.
-    sops.secrets."scholaris-minio-root" = lib.mkIf cfg.enableMinio {
+    sops.secrets."scholaris-minio-root" = lib.mkIf (cfg.enableMinio && cfg.storageProvider == "minio") {
       path = "${dataDir}/minio-root.env";
       mode = "0400";
       restartUnits = [ "minio.service" ];
@@ -133,12 +155,23 @@ in
         CACHE_STORE=database
 
         FILESYSTEM_DISK=s3
-        AWS_ENDPOINT=http://127.0.0.1:9000
-        AWS_BUCKET=scholaris
-        AWS_ACCESS_KEY_ID=${config.sops.placeholder."scholaris/s3_access_key"}
-        AWS_SECRET_ACCESS_KEY=${config.sops.placeholder."scholaris/s3_secret_key"}
-        AWS_DEFAULT_REGION=us-east-1
-        AWS_USE_PATH_STYLE_ENDPOINT=true
+        ${if cfg.storageProvider == "r2" then ''
+          # Cloudflare R2. The same s3_access_key / s3_secret_key secrets
+          # carry the R2 API token, so switching providers needs no new
+          # secrets — only the options above and a bucket.
+          AWS_ENDPOINT=https://${cfg.r2AccountID}.r2.cloudflarestorage.com
+          AWS_BUCKET=${cfg.r2Bucket}
+          AWS_ACCESS_KEY_ID=${config.sops.placeholder."scholaris/s3_access_key"}
+          AWS_SECRET_ACCESS_KEY=${config.sops.placeholder."scholaris/s3_secret_key"}
+          AWS_DEFAULT_REGION=auto
+        '' else ''
+          AWS_ENDPOINT=http://127.0.0.1:9000
+          AWS_BUCKET=scholaris
+          AWS_ACCESS_KEY_ID=${config.sops.placeholder."scholaris/s3_access_key"}
+          AWS_SECRET_ACCESS_KEY=${config.sops.placeholder."scholaris/s3_secret_key"}
+          AWS_DEFAULT_REGION=us-east-1
+          AWS_USE_PATH_STYLE_ENDPOINT=true
+        ''}
 
         MAIL_MAILER=resend
         MAIL_FROM_ADDRESS=no-reply@${cfg.domain}

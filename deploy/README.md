@@ -10,12 +10,38 @@ Scholaris runs on a self-hosted NixOS VPS. The NixOS module lives in
 
 - `apps/api` — Go binary (Laravel for Go): HTTP server, queue worker, scheduler.
 - PostgreSQL 17 — primary database.
-- MinIO — S3-compatible object storage for user documents.
+- Object storage — S3-compatible storage for user documents: a local **MinIO**
+  service by default, or a **Cloudflare R2** bucket in production.
 - nginx — TLS termination and reverse proxy.
 
 Postgres and MinIO are managed by the module by default so a staging host can be
 brought up from this repo alone. On a shared host that already runs them, set
 `services.scholaris.enablePostgres = false;` / `enableMinio = false;`.
+
+### Object storage
+
+`services.scholaris.storageProvider` picks the backend:
+
+| Provider | What it does |
+|---|---|
+| `"minio"` (default) | Manages a local MinIO on `127.0.0.1:9000`; self-hosted staging. |
+| `"r2"` | Points at Cloudflare R2; no local MinIO service is started. |
+
+Both are S3-compatible, so the application and its uploads/downloads code are
+identical — only the endpoint, region and credentials differ. For R2 set:
+
+```nix
+services.scholaris.storageProvider = "r2";
+services.scholaris.r2AccountID = "your-account-id";
+services.scholaris.r2Bucket = "scholaris";
+```
+
+`r2AccountID` builds the endpoint `https://<account>.r2.cloudflarestorage.com`,
+and the region is set to `auto` as R2 requires. The R2 API token goes in the
+**same** `scholaris/s3_access_key` / `scholaris/s3_secret_key` secrets that
+MinIO uses, so switching providers needs no new secrets. The bucket must be
+**private** — downloads are authorized by the API and streamed through
+`GET /api/v1/me/documents/{id}/download`, never served from a public URL.
 
 Postgres listens on localhost only. The module's `pg_hba.conf` uses loopback-only
 `trust` so no password hash has to be generated at eval time; the `scholaris`
@@ -54,8 +80,11 @@ Secrets live in NixOS secrets (sops-nix), never in git. The module reads:
   `scholaris/google_client_id`, `scholaris/google_client_secret`,
   `scholaris/service_token`, `scholaris/vapid_public_key`,
   `scholaris/vapid_private_key` — rendered into `/etc/scholaris.env`.
+  `s3_access_key` / `s3_secret_key` hold whichever bucket the configured
+  `storageProvider` uses: the MinIO credentials or the Cloudflare R2 API token.
 - `scholaris-minio-root` — a sops secret containing `MINIO_ROOT_USER` /
-  `MINIO_ROOT_PASSWORD` (EnvironmentFile format) for MinIO.
+  `MINIO_ROOT_PASSWORD` (EnvironmentFile format) for MinIO. Only read when
+  `storageProvider = "minio"`.
 
 See `.env.example` for the equivalent plain-environment variables.
 
@@ -84,4 +113,6 @@ half-migrated schema.
 
 ## Backups
 
-Daily Postgres dump + MinIO bucket snapshot. Test restores regularly.
+Daily Postgres dump + a snapshot of whichever bucket holds documents (the local
+MinIO data directory, or the R2 bucket via R2's own export/backup tooling).
+Test restores regularly.

@@ -50,7 +50,7 @@ Root `package.json` with `"workspaces": ["apps/*", "packages/*"]`, managed by **
 | DB | PostgreSQL | primary store + full-text search |
 | Queue | Laravel queue, **database** driver | free, no Redis |
 | Cache | Laravel cache, database/file driver | free; Redis later if needed |
-| Files | Laravel file storage → **MinIO** (S3-compatible, self-hosted) | free, no cloud lock-in |
+| Files | Laravel file storage → **Cloudflare R2** (prod) / **MinIO** (staging) | S3-compatible, one code path; R2 free tier avoids egress fees, MinIO keeps self-hosted staging |
 | Mail | Laravel mail: Resend / SES / **custom SMTP transport** | free tier or free self-hosted |
 | Push | Expo Push (free tier) + web push (VAPID) | free, pragmatic |
 | Auth | `auth.Session` + custom stateless token guard + Google social login | mobile-friendly |
@@ -129,7 +129,8 @@ Public:
 Authed (user, Bearer token):
 - `GET /me`, `PATCH /me` (locale, reminder prefs).
 - `GET/POST /me/applications`, `PATCH /me/applications/{id}`.
-- `GET/POST/PATCH /me/documents/{id}`, `POST /me/documents/{id}/upload`.
+- `GET/PATCH /me/documents/{id}`, `POST /me/documents/{id}/upload`,
+  `GET /me/documents/{id}/download`.
 - `GET /me/notifications`, `POST /me/notifications/{id}/read`.
 - `POST /scholarships/{id}/report`.
 
@@ -167,6 +168,7 @@ Admin (role `admin`, role-gated UI inside the same app):
 - Roles stored on `User`; admin actions guarded by an ability/authorization check.
 - Rate limiting on auth + write endpoints; CORS allowlist for the web origin.
 - Uploads: **max 10 MB**, mime `pdf|png|jpg|jpeg`; private bucket, random object keys; optional AV hook.
+- Downloads stream through `GET /me/documents/{id}/download`, so every request is ownership-checked; documents are never served from a public URL.
 - Secrets via env / NixOS secrets; never committed.
 
 ## 9. i18n

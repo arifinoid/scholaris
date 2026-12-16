@@ -13,6 +13,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/filestore"
 	"app/models"
 )
 
@@ -162,7 +163,7 @@ func ApplicationDestroy(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	for _, document := range documents {
-		deleteFile(r, document.FilePath)
+		filestore.Delete(r, document.FilePath)
 	}
 
 	if err := model.Delete(r, &application); err != nil {
