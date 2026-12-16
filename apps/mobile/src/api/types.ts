@@ -228,6 +228,13 @@ export interface ScholarshipFilters {
   providers: string[];
 }
 
+/**
+ * Hours before a deadline at which a reminder fires. The API stores the
+ * user's selection sorted descending and deduplicated.
+ */
+export type ReminderOffsets = number[];
+
+/** The authenticated profile returned by `GET /me`. */
 export interface AuthUser {
   id: number;
   name: string;
@@ -235,9 +242,54 @@ export interface AuthUser {
   role: 'user' | 'admin';
   /** Preferred UI locale returned by `GET /me`; absent on login responses. */
   locale?: string;
+  /** Master switch for the reminder pipeline; defaults to `true`. */
+  reminders_enabled?: boolean;
+  /** Selected preset hours before each deadline. */
+  reminder_offsets?: ReminderOffsets;
+}
+
+/** `PATCH /me` body: locale plus reminder preferences. */
+export interface UpdateProfileInput {
+  locale?: string;
+  reminders_enabled?: boolean;
+  reminder_offsets?: ReminderOffsets;
 }
 
 export interface AuthSession {
   user: AuthUser;
   token: string;
+}
+
+/** An in-app notification (deadline reminders land here). */
+export interface AppNotification {
+  id: number;
+  /** Notification family, e.g. `deadline`. */
+  kind: string;
+  title: string;
+  body: string;
+  read_at: string | null;
+  created_at: string;
+}
+
+export interface NotificationListMeta {
+  current_page: number;
+  from: number | null;
+  to: number | null;
+  per_page: number;
+  last_page: number;
+  total: number;
+  /** Unread notifications for the current user, independent of filters. */
+  unread_count: number;
+}
+
+export interface PaginatedNotifications {
+  data: AppNotification[];
+  meta: NotificationListMeta;
+}
+
+export interface NotificationListParams {
+  page?: number;
+  per_page?: number;
+  /** Filter by read state; omit for all. */
+  read?: boolean;
 }

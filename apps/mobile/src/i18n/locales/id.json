@@ -18,6 +18,7 @@
   "nav": {
     "directory": "Direktori",
     "tracker": "Pelacak",
+    "notifications": "Notifikasi",
     "profile": "Profil"
   },
   "language": {
@@ -113,6 +114,18 @@
     "guest_hint": "Masuk untuk menyimpan dan melacak aplikasi beasiswa Anda.",
     "login": "Masuk"
   },
+  "notifications": {
+    "title": "Notifikasi",
+    "subtitle": "Pengingat dan pembaruan untuk aplikasi Anda",
+    "empty": "Belum ada notifikasi",
+    "empty_hint": "Pengingat batas akhir akan muncul di sini.",
+    "error_hint": "Tidak dapat memuat notifikasi. Periksa koneksi Anda.",
+    "not_found_hint": "Notifikasi tidak ditemukan.",
+    "guest_title": "Anda masih tamu",
+    "guest_hint": "Masuk untuk melihat notifikasi dan pengingat.",
+    "login": "Masuk",
+    "unread": "Belum dibaca"
+  },
   "application_detail": {
     "title": "Detail Aplikasi",
     "not_found": "Aplikasi tidak ditemukan",
@@ -152,6 +165,14 @@
     "settings": "Pengaturan",
     "notifications": "Notifikasi",
     "reminders": "Pengingat",
+    "reminders_enabled": "Pengingat batas akhir",
+    "reminders_hint": "Terima notifikasi email dan dalam aplikasi sebelum batas akhir.",
+    "reminder_offsets": "Waktu pengingat",
+    "offset_720": "H-30",
+    "offset_168": "H-7",
+    "offset_24": "H-1",
+    "offset_0": "Saat batas akhir",
+    "reminders_error": "Gagal menyimpan pengaturan pengingat.",
     "about": "Tentang aplikasi",
     "version": "Versi"
   },
