@@ -293,3 +293,45 @@ export interface NotificationListParams {
   /** Filter by read state; omit for all. */
   read?: boolean;
 }
+
+/**
+ * Scholarship fields a correction report may target. These are the API's enum
+ * values (TECH_SPEC §4 `CorrectionReport`); the UI localizes them.
+ */
+export type CorrectionReportField =
+  | 'name'
+  | 'provider'
+  | 'country'
+  | 'level'
+  | 'funding'
+  | 'status'
+  | 'deadline_at'
+  | 'announced_at'
+  | 'duration'
+  | 'language'
+  | 'eligibility_summary'
+  | 'benefits'
+  | 'url'
+  | 'other';
+
+/** Moderation state of a correction report. */
+export type CorrectionReportStatus = 'pending' | 'approved' | 'rejected';
+
+/** A user-submitted correction report about one scholarship field. */
+export interface CorrectionReport {
+  id: number;
+  user_id: number;
+  scholarship_id: number;
+  field: CorrectionReportField;
+  message: string;
+  status: CorrectionReportStatus;
+  reviewed_by?: number | null;
+  created_at: string;
+  updated_at: string;
+}
+
+/** `POST /scholarships/{id}/report` body. */
+export interface CreateReportInput {
+  field: CorrectionReportField;
+  message: string;
+}

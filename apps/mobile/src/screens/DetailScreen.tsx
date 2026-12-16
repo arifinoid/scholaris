@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { ShareIcon } from '@gluestack-ui/themed';
+import { AlertCircleIcon, ShareIcon } from '@gluestack-ui/themed';
 import { useTranslation } from 'react-i18next';
 
 import {
@@ -10,6 +10,7 @@ import {
   Card,
   DeadlineCountdown,
   EmptyState,
+  ReportIssueModal,
   Screen,
   SectionHeader,
   StatusBadge,
@@ -31,6 +32,11 @@ type DetailRoute = RouteProp<RootStackParamList, 'Detail'>;
 type Navigation = NativeStackNavigationProp<RootStackParamList>;
 
 const StyledShareIcon = ShareIcon as unknown as React.ComponentType<{
+  color?: string;
+  size?: number;
+}>;
+
+const StyledAlertIcon = AlertCircleIcon as unknown as React.ComponentType<{
   color?: string;
   size?: number;
 }>;
@@ -82,6 +88,7 @@ export function DetailScreen() {
   const createApplication = useCreateApplication();
   const [notice, setNotice] = useState<string | undefined>(undefined);
   const [saved, setSaved] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
 
   const isNotFound = isError && error instanceof ApiError && error.isNotFound;
 
@@ -199,6 +206,15 @@ export function DetailScreen() {
             style={styles.shareButton}
           >
             <StyledShareIcon color={colors.primary700} size={22} />
+          </Pressable>
+          <Pressable
+            onPress={() => setReportOpen(true)}
+            testID="detail-report"
+            accessibilityRole="button"
+            accessibilityLabel={t('detail.report_issue')}
+            style={styles.shareButton}
+          >
+            <StyledAlertIcon color={colors.primary700} size={22} />
           </Pressable>
         </View>
 
@@ -381,6 +397,14 @@ export function DetailScreen() {
           ) : null}
         </Card>
       </ScrollView>
+
+      <ReportIssueModal
+        visible={reportOpen}
+        scholarshipId={scholarship.id}
+        isAuthenticated={isAuthenticated}
+        onClose={() => setReportOpen(false)}
+        onRequireLogin={() => navigation.navigate('Login')}
+      />
     </Screen>
   );
 }
