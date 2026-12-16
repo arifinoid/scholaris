@@ -7,6 +7,7 @@ import { GluestackUIProvider } from '@gluestack-ui/themed';
 import { AppNavigator } from './src/navigation/AppNavigator';
 import { LanguageProvider } from './src/i18n/LanguageProvider';
 import { initNotifications } from './src/notifications';
+import { useAuthStore } from './src/store/authStore';
 import { theme } from './src/theme';
 
 const queryClient = new QueryClient({
@@ -22,6 +23,7 @@ const queryClient = new QueryClient({
 export default function App() {
   useEffect(() => {
     void initNotifications();
+    void useAuthStore.getState().hydrate();
   }, []);
 
   return (

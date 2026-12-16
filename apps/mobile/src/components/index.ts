@@ -2,6 +2,8 @@ export { Button } from './Button';
 export type { ButtonProps, ButtonSize, ButtonVariant } from './Button';
 export { Card } from './Card';
 export type { CardProps } from './Card';
+export { DeadlineCountdown } from './DeadlineCountdown';
+export type { DeadlineCountdownProps } from './DeadlineCountdown';
 export { Chip } from './Chip';
 export type { ChipProps } from './Chip';
 export { EmptyState } from './EmptyState';

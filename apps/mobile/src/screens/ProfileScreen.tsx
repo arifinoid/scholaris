@@ -5,6 +5,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useTranslation } from 'react-i18next';
 
 import { Button, Card, Chip, Screen } from '../components';
+import { logoutRequest } from '../api/auth';
 import { LOCALES } from '../i18n';
 import { useLanguage } from '../i18n/LanguageProvider';
 import { useAuthStore } from '../store/authStore';
@@ -20,8 +21,19 @@ export function ProfileScreen() {
   const { locale, setLocale } = useLanguage();
   const navigation = useNavigation<Navigation>();
   const user = useAuthStore((state) => state.user);
+  const token = useAuthStore((state) => state.token);
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
-  const logout = useAuthStore((state) => state.logout);
+  const clearSession = useAuthStore((state) => state.clearSession);
+
+  const onLogout = async () => {
+    try {
+      // Revoke the token server-side; clear the local session either way.
+      await logoutRequest(token);
+    } catch {
+      // Best-effort: a failed revoke must not trap the user in a session.
+    }
+    await clearSession();
+  };
 
   return (
     <Screen>
@@ -38,7 +50,9 @@ export function ProfileScreen() {
                 <Button
                   label={t('profile.logout')}
                   variant="outline"
-                  onPress={logout}
+                  onPress={() => {
+                    void onLogout();
+                  }}
                   testID="profile-logout"
                 />
               </View>

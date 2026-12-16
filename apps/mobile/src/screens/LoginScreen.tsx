@@ -4,26 +4,44 @@ import { useNavigation } from '@react-navigation/native';
 import { useTranslation } from 'react-i18next';
 
 import { Button, Card, Input, Screen } from '../components';
+import { ApiError } from '../api/client';
+import { loginRequest } from '../api/auth';
 import { useAuthStore } from '../store/authStore';
 import { colors } from '../theme/tokens';
 
 export function LoginScreen() {
   const { t } = useTranslation();
   const navigation = useNavigation();
-  const login = useAuthStore((state) => state.login);
+  const setSession = useAuthStore((state) => state.setSession);
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | undefined>(undefined);
+  const [notice, setNotice] = useState<string | undefined>(undefined);
+  const [loading, setLoading] = useState(false);
 
-  const onSubmit = () => {
+  const onSubmit = async () => {
     if (!email.trim() || !password) {
-      setError(t('common.error'));
+      setError(t('login.error_required'));
       return;
     }
-    // Placeholder: call POST /auth/login and store the bearer token here.
-    login(email.trim());
-    navigation.goBack();
+
+    setLoading(true);
+    setError(undefined);
+    setNotice(undefined);
+    try {
+      const session = await loginRequest(email.trim(), password);
+      await setSession(session);
+      navigation.goBack();
+    } catch (err) {
+      if (err instanceof ApiError && (err.status === 401 || err.status === 422)) {
+        setError(t('login.error_invalid'));
+      } else {
+        setError(err instanceof ApiError ? err.message : t('common.error'));
+      }
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -51,8 +69,18 @@ export function LoginScreen() {
             errorText={error}
             testID="login-password"
           />
+          {notice ? <Text style={styles.notice}>{notice}</Text> : null}
           <View style={styles.actionRow}>
-            <Button label={t('login.submit')} block onPress={onSubmit} testID="login-submit" />
+            <Button
+              label={t('login.submit')}
+              block
+              loading={loading}
+              disabled={loading}
+              onPress={() => {
+                void onSubmit();
+              }}
+              testID="login-submit"
+            />
           </View>
           <View style={styles.divider} />
           <Button
@@ -60,9 +88,9 @@ export function LoginScreen() {
             variant="outline"
             block
             onPress={() => {
-              // Placeholder: start the Google OAuth flow (GET /auth/google).
-              login('google.user@example.com');
-              navigation.goBack();
+              // Google OAuth is not implemented in the API yet; surface that
+              // honestly instead of signing in a placeholder account.
+              setNotice(t('login.google_unavailable'));
             }}
             testID="login-google"
           />
@@ -102,6 +130,11 @@ const styles = StyleSheet.create({
     height: 1,
     backgroundColor: colors.borderLight200,
     marginVertical: 16,
+  },
+  notice: {
+    marginTop: 8,
+    fontSize: 13,
+    color: colors.warning700,
   },
   footer: {
     textAlign: 'center',

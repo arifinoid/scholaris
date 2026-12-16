@@ -14,6 +14,7 @@ var All = []laravel.Seeder{
 	{Name: "database", Run: database, WithoutEvents: true},
 	{Name: "sources", Run: sources, WithoutEvents: true},
 	{Name: "scholarships", Run: scholarships, WithoutEvents: true},
+	{Name: "scholarshipdetails", Run: scholarshipDetails, WithoutEvents: true},
 }
 
 // database seeds a known account for local development. It is safe to run

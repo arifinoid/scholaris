@@ -38,13 +38,16 @@
     "no_results": "Tidak ada beasiswa yang cocok",
     "no_results_hint": "Coba ubah filter atau kata kunci pencarian.",
     "results_count": "{{count}} beasiswa",
+    "error_hint": "Periksa koneksi Anda, lalu coba lagi.",
+    "load_more": "Muat lebih banyak",
+    "end_reached": "Semua beasiswa telah dimuat",
     "status_open": "Buka",
     "status_closed": "Tutup",
     "status_announced": "Diumumkan",
     "status_draft": "Draf",
-    "level_undergraduate": "S1",
-    "level_master": "S2",
-    "level_phd": "S3"
+    "level_s1": "S1",
+    "level_s2": "S2",
+    "level_s3": "S3"
   },
   "detail": {
     "title": "Detail Beasiswa",
@@ -66,7 +69,22 @@
     "no_timeline": "Belum ada linimasa",
     "view_source": "Kunjungi sumber",
     "funding": "Pendanaan",
-    "status": "Status"
+    "status": "Status",
+    "country": "Negara",
+    "level": "Jenjang",
+    "announced_at": "Diumumkan",
+    "no_eligibility": "Belum ada informasi kelayakan.",
+    "no_deadline": "Batas waktu belum ditetapkan",
+    "countdown_days": "{{count}} hari lagi",
+    "countdown_today": "Berakhir hari ini",
+    "countdown_passed": "Batas waktu telah berlalu",
+    "not_found": "Beasiswa tidak ditemukan",
+    "not_found_hint": "Tautan mungkin sudah tidak berlaku atau data belum terbit.",
+    "error_hint": "Tidak dapat memuat detail. Periksa koneksi Anda.",
+    "stale_notice": "Data ini mungkin sudah tidak mutakhir. Periksa sumber resmi.",
+    "funding_fully": "Pendanaan penuh",
+    "funding_partial": "Pendanaan sebagian",
+    "funding_unknown": "Belum diketahui"
   },
   "tracker": {
     "title": "Pelacak Aplikasi",
@@ -111,6 +129,9 @@
     "google": "Lanjutkan dengan Google",
     "no_account": "Belum punya akun?",
     "register": "Daftar",
-    "forgot_password": "Lupa kata sandi?"
+    "forgot_password": "Lupa kata sandi?",
+    "error_required": "Email dan kata sandi wajib diisi.",
+    "error_invalid": "Email atau kata sandi salah.",
+    "google_unavailable": "Masuk dengan Google belum tersedia."
   }
 }
