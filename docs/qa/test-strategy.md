@@ -18,11 +18,15 @@ Version 0.1 · 2026-12-13 · Owner: QA Engineer
 | **Unit** | Domain logic: status transitions, deadline/offset math, stale detection, normalize/diff, i18n label mapping, validation rules | Go `testing`, table-driven; mobile Jest for pure functions | `apps/api/**/*_test.go`, `apps/mobile/src/**/*.test.ts` | `go test ./...`, `bun run test` |
 | **Feature / API** | Routing, middleware, auth guard, validation, response envelope (`{data,meta}` / `{message,errors}`), status codes, pagination, filters, queue/reminder idempotency | `tests.New(t)` + `client.Get(...).AssertOK()`, JSON assertions, DB refresh/transactions, queue fakes, clock control | `apps/api/tests/Feature`, `apps/api/tests/Unit` | `go test ./... -count=1` |
 | **Component (mobile)** | Screen/component rendering, accessibility, ID/EN labels, empty/error/loading states, interaction | Jest + React Native Testing Library; mocks for TanStack Query and navigation | `apps/mobile/__tests__`, co-located `*.test.tsx` | `bun run test` |
-| **E2E smoke** | Critical user flows on a device/emulator | Maestro YAML flows | `apps/mobile/e2e/` | `maestro test apps/mobile/e2e` (on demand) |
+| **E2E smoke** | Critical user flows on a device/emulator | *Not set up yet* — neither `apps/mobile/e2e/` nor a Maestro config exists; until they do, the release checklist's staging smoke is manual | — | — |
 
 **Scraper parser tests** are a unit-level specialization: table-driven tests with committed real-HTML fixtures under `apps/api/tests/fixtures/scraper/<source>/`. Each fixture asserts the normalized struct, extracted deadline and its timezone, and documents/steps. The HTTP fetch is faked; tests never call live sites.
 
-**API contract tests** live with the feature/API level: response shapes are checked against the shared TypeScript types in `packages/types`. Once `packages/types` is scaffolded, a `bun run --filter` check verifies the Go responses and TS types have not drifted. Until then, feature tests assert the JSON envelope directly.
+**API contract tests** is the one level that does not exist yet: `packages/types` has not
+been scaffolded, so nothing compares the Go responses with the TypeScript types. Feature
+tests currently assert the JSON envelope directly, and `apps/mobile/src/api/types.ts` is
+hand-maintained — which is exactly how a field rename would silently break a screen. The
+check belongs with the feature/API level once the package exists.
 
 ## 3. Coverage goals
 
@@ -44,7 +48,10 @@ Coverage is a signal, not the gate. New code must ship with tests for its edge c
 - **Fixtures**: small, attributed, real-HTML snapshots per source, committed under `tests/fixtures/scraper/`. No live fetches in tests.
 - **Isolation**: refresh or transaction-wrap the test database per test; use queue and mail fakes; pin the clock for deadline/reminder tests; use a storage fake so MinIO is not required in CI.
 - **Boundary data**: deadline exactly now, now ± 1 minute, UTC/DST boundaries, H-30/H-7/H-1 offsets, and duplicate `(application, trigger_at, channel)` reminders.
-- **No production data, no credentials**. `.env.example` documents required variables; CI supplies test-only values.
+- **No production data, no credentials**. CI supplies test-only values. Note that
+  `apps/api/.env.example` currently lags the variables the app actually reads
+  (`EXPO_PUSH_URL`, `EXPO_PUSH_ENABLED`, `APP_TRUSTED_PROXIES`, `APP_CORS_ORIGINS`); the
+  authoritative list is `deploy/README.md`. Tracked as a follow-up.
 
 ## 5. Environments
 
