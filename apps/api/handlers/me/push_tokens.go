@@ -57,6 +57,16 @@ func PushTokenStore(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	// An Expo token identifies one installation, so it belongs to one account.
+	// Moving it to the caller stops a second account from receiving somebody
+	// else's reminders on the same device.
+	if _, err := model.Query[models.PushToken]().
+		WhereEq("token", form.Token).
+		WhereNe("user_id", user.ID).
+		Delete(r); err != nil {
+		return web.Fail(err)
+	}
+
 	// The unique index on (user_id, token) makes this safe when two requests
 	// register the same token at once: the loser gets the winner's row.
 	token, created, err := model.UpdateOrCreate[models.PushToken](r,

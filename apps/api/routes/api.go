@@ -22,7 +22,11 @@ func API(route *routing.Router, cfg *config.Config) {
 	route.Get("/scholarships", scholarships.Index)
 	route.Get("/scholarships/{slug}", scholarships.Show)
 	route.Post("/scholarships/{id}/report", mehttp.ReportStore).
-		Middleware(auth.Via(authhttp.BearerToken), web.MiddlewareFunc(middleware.RequireAuth))
+		Middleware(
+			auth.Via(authhttp.BearerToken),
+			web.MiddlewareFunc(middleware.RequireAuth),
+			throttle(30, "reports"),
+		)
 	route.Get("/meta/filters", meta.Filters)
 
 	authn := route.Prefix("/auth").Middleware(throttle(20, "auth"))

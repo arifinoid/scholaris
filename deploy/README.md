@@ -63,6 +63,23 @@ MinIO uses, so switching providers needs no new secrets. The bucket must be
 **private** — downloads are authorized by the API and streamed through
 `GET /api/v1/me/documents/{id}/download`, never served from a public URL.
 
+### Edge: proxy trust and CORS
+
+nginx proxies to the API over loopback, so the application trusts loopback as a
+reverse proxy and reads the real visitor address from `X-Forwarded-For`. That
+address is what the rate limiter keys on — without proxy trust every visitor
+would collapse to `127.0.0.1` and share a single auth bucket, so one client could
+lock out login for everyone.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `APP_TRUSTED_PROXIES` | `127.0.0.1,::1` | Comma-separated proxies whose `X-Forwarded-*` headers are honoured. Set this if the API moves behind a non-loopback load balancer. |
+| `APP_CORS_ORIGINS` | `http://localhost:8081,http://127.0.0.1:8081` | Browser origins allowed to call the API. Only needed for the Expo web dev server; the deployed web app is same-origin. |
+
+Both are plain environment variables — no NixOS option is required, because the
+defaults match this module's own nginx. Add them to `/etc/scholaris.env` (or
+sops) to override.
+
 ### Push
 
 Reminders are delivered through Expo Push, which needs no credential, so it is

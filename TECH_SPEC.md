@@ -174,7 +174,19 @@ Admin (role `admin`, role-gated UI inside the same app):
 - **RN clients use a stateless Bearer token guard** we implement: `personal_access_tokens` table + middleware that resolves the user from the token. Tokens revocable per user.
 - Google login via Laravel's social login support.
 - Roles stored on `User`; admin actions guarded by an ability/authorization check.
-- Rate limiting on auth + write endpoints; CORS allowlist for the web origin.
+- Rate limiting, counted per client: auth **20/min per IP**, failed logins
+  **5/min per email+IP** (counted on failure only), `/me` writes **120/min per
+  user**, uploads **30/min per user** on top, `/admin/*` **120/min per user**, and
+  scholarship reports **30/min per user**. Public reads stay open.
+- **Trusted proxies:** nginx connects from loopback, so `APP_TRUSTED_PROXIES`
+  defaults to `127.0.0.1,::1` and `X-Forwarded-For` is honoured only from those
+  peers. Without this every visitor collapses to `127.0.0.1` and shares one
+  rate-limit bucket.
+- CORS is an allowlist from `APP_CORS_ORIGINS` (default: the Expo web dev
+  origins). A deployed instance is same-origin, so it needs no cross-origin
+  access.
+- Bearer tokens are stored only as SHA-256 hashes. They do not expire yet; that
+  needs a client-side 401 session reset and is tracked as a follow-up.
 - Uploads: **max 10 MB**, mime `pdf|png|jpg|jpeg`; private bucket, random object keys; optional AV hook.
 - Downloads stream through `GET /me/documents/{id}/download`, so every request is ownership-checked; documents are never served from a public URL.
 - Secrets via env / NixOS secrets; never committed.

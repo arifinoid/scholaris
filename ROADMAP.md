@@ -65,7 +65,9 @@ Version 0.3 · 2026-12-16 · Phases, not dates. Each phase has exit criteria.
   notification-tap routing. Web push (VAPID) stays a follow-up.
 - Basic analytics, crash reporting (Sentry) — not started.
 - **Rate limiting** on auth + write endpoints — shipped: 20/min auth per IP, 5/min
-  failed logins per email+IP, 120/min writes per user, 30/min uploads.
+  failed logins per email+IP, 120/min writes per user, 30/min uploads, 30/min
+  scholarship reports. Loopback is trusted as a reverse proxy so the limit is
+  keyed on the real visitor IP rather than collapsing to `127.0.0.1`.
 
 **Exit:** push reaches Android/iOS/web; web links are shareable; reports enter the moderation queue.
 

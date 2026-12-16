@@ -77,6 +77,38 @@ func TestUsersCanRegisterListAndUnregisterTheirOwnPushTokens(t *testing.T) {
 	client.AssertDatabaseMissing("push_tokens", map[string]any{"token": "expo-token-12345"})
 }
 
+func TestRegisteringATokenMovesItToTheCurrentUser(t *testing.T) {
+	client := tests.New(t)
+
+	first := client.Create(factories.User)
+	second := client.Create(factories.User)
+	firstToken := loginToken(t, client, first.Email)
+	secondToken := loginToken(t, client, second.Email)
+
+	// A device token identifies one installation, so the account that registers
+	// it last owns it: the first account stops receiving reminders there.
+	client.WithToken(firstToken).PostJSON("/api/v1/me/push-tokens", map[string]any{
+		"token":    "expo-token-shared-device",
+		"platform": "ios",
+	}).AssertCreated()
+
+	client.WithToken(secondToken).PostJSON("/api/v1/me/push-tokens", map[string]any{
+		"token":    "expo-token-shared-device",
+		"platform": "android",
+	}).AssertCreated()
+
+	client.AssertDatabaseCount("push_tokens", 1)
+
+	client.WithToken(firstToken).GetJSON("/api/v1/me/push-tokens").
+		AssertOK().
+		AssertJSONCount("data", 0)
+
+	client.WithToken(secondToken).GetJSON("/api/v1/me/push-tokens").
+		AssertOK().
+		AssertJSONCount("data", 1).
+		AssertJSONPath("data.0.platform", "android")
+}
+
 func TestPushTokenRegistrationValidatesThePayload(t *testing.T) {
 	client := tests.New(t)
 
