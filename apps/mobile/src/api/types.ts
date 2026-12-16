@@ -294,6 +294,17 @@ export interface NotificationListParams {
   read?: boolean;
 }
 
+/** Push platforms the API accepts when registering an Expo push token. */
+export type PushPlatform = 'ios' | 'android' | 'web';
+
+/** An Expo push token registered to the signed-in user. */
+export interface PushToken {
+  id: number;
+  token: string;
+  platform: PushPlatform;
+  created_at: string;
+}
+
 /**
  * Scholarship fields a correction report may target. These are the API's enum
  * values (TECH_SPEC §4 `CorrectionReport`); the UI localizes them.

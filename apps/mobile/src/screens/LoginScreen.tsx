@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { Button, Card, Input, Screen } from '../components';
 import { ApiError } from '../api/client';
 import { loginRequest } from '../api/auth';
+import { syncPushRegistration } from '../notifications';
 import { useAuthStore } from '../store/authStore';
 import { colors } from '../theme/tokens';
 import { useDocumentMeta } from '../utils/useDocumentMeta';
@@ -35,6 +36,8 @@ export function LoginScreen() {
     try {
       const session = await loginRequest(email.trim(), password);
       await setSession(session);
+      // Register this device for the new session; failures are ignored.
+      void syncPushRegistration();
       navigation.goBack();
     } catch (err) {
       if (err instanceof ApiError && (err.status === 401 || err.status === 422)) {

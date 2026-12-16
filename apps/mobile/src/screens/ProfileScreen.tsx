@@ -10,6 +10,7 @@ import { logoutRequest, updateLocale, useMe, useUpdateProfile } from '../api/aut
 import type { ReminderOffsets } from '../api/types';
 import { LOCALES } from '../i18n';
 import { useLanguage } from '../i18n/LanguageProvider';
+import { unregisterDevicePushToken } from '../notifications';
 import { useAuthStore } from '../store/authStore';
 import { colors } from '../theme/tokens';
 import { useDocumentMeta } from '../utils/useDocumentMeta';
@@ -55,6 +56,8 @@ export function ProfileScreen() {
   const offsets = me.data?.reminder_offsets ?? DEFAULT_REMINDER_OFFSETS;
 
   const onLogout = async () => {
+    // Stop push delivery first, while the bearer token is still valid.
+    await unregisterDevicePushToken();
     try {
       // Revoke the token server-side; clear the local session either way.
       await logoutRequest(token);

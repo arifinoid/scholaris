@@ -22,8 +22,12 @@ const queryClient = new QueryClient({
 
 export default function App() {
   useEffect(() => {
-    void initNotifications();
-    void useAuthStore.getState().hydrate();
+    void (async () => {
+      // Restore the session first so push registration only runs for signed-in
+      // users; notification bootstrap is best-effort.
+      await useAuthStore.getState().hydrate();
+      await initNotifications();
+    })();
   }, []);
 
   return (
