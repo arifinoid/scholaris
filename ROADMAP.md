@@ -28,14 +28,17 @@ Version 0.3 · 2026-12-16 · Phases, not dates. Each phase has exit criteria.
 
 **Exit:** a user can save a scholarship, change status, mark documents, and upload files.
 
-## Carry-over from Phase 2 — File service & downloads
-- `GET /me/documents/{id}/download` (redirect or temporary URL) so an uploaded file
-  can be opened again. This is a real functional gap: files are stored and the
-  path is recorded, but nothing serves them back.
-- Define the file service behind one interface. Production object storage moves to
-  **Cloudflare R2** (free tier) or an equivalent S3-compatible provider; MinIO
-  stays for self-hosted staging.
-- Upload limit stays **10 MB**, mime `pdf|png|jpg|jpeg` (confirmed).
+## Carry-over from Phase 2 — File service & downloads (shipped)
+- `GET /me/documents/{id}/download` streams a stored document back through the
+  handler, so ownership is checked on every download. This closed a real gap:
+  files were stored and the path recorded, but nothing served them back.
+- `apps/api/filestore` is the application's single storage seam
+  (store / delete / download); handlers no longer call the storage package
+  directly.
+- `services.scholaris.storageProvider` picks the backend: **`minio`** (local,
+  self-hosted staging) or **`r2`** (Cloudflare R2, production). Both are
+  S3-compatible, so the upload and download code is identical.
+- Upload limit unchanged: **10 MB**, mime `pdf|png|jpg|jpeg`.
 
 ## Phase 3 — Scraping & Reminders (3–4 weeks)
 - Scraper: 3–5 priority sources, parsers + health check + upsert.
