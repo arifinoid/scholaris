@@ -41,6 +41,14 @@ func (j SendReminder) Handle(ctx context.Context) error {
 		return err
 	}
 
+	// DispatchReminders claims a row before queueing it and rolls the claim back
+	// when queueing fails, so the same reminder can reach the queue twice.
+	// Re-delivering would email the user twice, so a reminder that already
+	// reached its user is left alone.
+	if reminder.Status == models.ReminderSent {
+		return nil
+	}
+
 	application, err := model.Find[models.UserApplication](ctx, reminder.UserApplicationID)
 	if err != nil {
 		return err

@@ -354,6 +354,31 @@ func TestSendReminderCreatesExactlyOneInAppNotification(t *testing.T) {
 	emails.AssertNothingSent()
 }
 
+func TestSendingAnAlreadySentReminderDeliversNothing(t *testing.T) {
+	client := tests.New(t)
+	client.FreezeSecond()
+
+	emails := mailtest.New(client)
+
+	now := client.Now()
+	user := client.Create(factories.User)
+	scholarship := createScholarship(t, client, "already-sent-scheme", now.Add(7*24*time.Hour))
+	application := createApplication(t, client, &user, &scholarship)
+	reminder := createReminder(t, client, application.ID, now, models.ChannelEmail)
+	if err := model.Update(client.Context(), &reminder, db.Values{
+		"status":  string(models.ReminderSent),
+		"sent_at": now,
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	// DispatchReminders can queue the same reminder twice, so the job has to be
+	// safe to run twice rather than relying on the claim being perfect.
+	client.Attempt(jobs.SendReminder{ReminderID: reminder.ID}).AssertSucceeded()
+
+	emails.AssertNothingSent()
+}
+
 func TestAFailingSendIsRetriedAndOnlyFailsAfterThreeAttempts(t *testing.T) {
 	client := tests.New(t)
 	client.FreezeSecond()
