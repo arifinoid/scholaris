@@ -1,0 +1,851 @@
+
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+    <script>
+        window.dataLayer = window.dataLayer || [];
+    </script>
+
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta http-equiv="content-type" content="text/html; charset=utf-8" />
+    <meta name="author" content="" />
+    <meta name="keywords" content="">
+    <meta name="description" content="">
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Türkiye Bursları " />
+    <meta property="og:description" content="" />
+    <meta property="og:image" content="" />
+    <link rel="icon" type="image/png" href="https://cdn.turkiyeburslari.gov.tr/Content/images/fav.png">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <title>T&#xFC;rkiye Scholarships </title>
+    <!-- Stylesheets & Fonts -->
+    <link rel="preload" href="/YTB/_Bundles/app-ytb-libs.min.css" as="style" onload="this.onload=null;this.rel='stylesheet'">
+    <noscript><link rel="stylesheet" href="/YTB/_Bundles/app-ytb-libs.min.css"></noscript>
+    
+    <link href="/view-resources/Views/Content/Spot.css" rel="stylesheet" />
+    <style>
+        .card-body.icra {
+            padding: 12px;
+        }
+
+        .blockquote {
+            border-left: 2px solid #900C3F;
+        }
+    </style>
+
+    <style>
+        img {
+            width: 100%;
+            /* or max-width: 100%; */
+            height: auto;
+        }
+    </style>
+
+    <!--end::Page Snippets -->
+    <script type="text/javascript">
+        var abp = abp || {}; abp.appPath = '/';
+    </script>
+    <script src="/view-resources/Areas/App/Views/_Bundles/app-ytb-minify-libs.min.js"></script>
+    
+
+    <script src="/AbpScripts/GetScripts?v=639327181712946807" type="text/javascript"></script>
+    <script type="text/javascript">
+        abp.localization.currentCulture = $.extend({}, abp.localization.currentCulture, { displayNameEnglish: 'English' });
+        moment.locale('en');
+    </script>
+    <!--end::Base Scripts -->
+    <script src="/view-resources/Areas/App/Views/_Bundles/app-bootstrap.min.js"></script>
+    <script src="/YTB/js/custom.js"></script>
+
+    <script>
+        $(document).ready(function () {
+            var pageTitle = $("#page-title");
+            if (pageTitle.length > 0) {
+
+                $("#header").attr("data-transparent", "true");
+                $("#header").addClass("dark submenu-light");
+                Settings.submenuLight = $("#header").hasClass("submenu-light") == true ? true : false;
+                Settings.headerHasDarkClass = $("#header").hasClass("dark") == true ? true : false;
+                Settings.headerDarkClassRemoved = false;
+                Settings.headerDarkClassRemoved = false;
+                Settings.menuIsOpen = false;
+                Settings.menuOverlayOpened = false;
+                $headerCurrentClasses = "dark submenu-light";
+            }
+        });
+    </script>
+
+</head>
+<body>
+
+    <div class="body-inner">
+        <!-- Header -->
+        <header id="header" 
+                data-fullwidth="true" class="">
+            <div class="header-inner">
+                <div class="container">
+                    <!--Logo-->
+                    <div id="logo">
+                        <a href="/">
+                            <span class="logo-default"> <img loading="lazy" id="TBLogo" class="img-fluid rounded" src="/YTB/images/logo/tb-logo.png" alt="Türkiye Bursları" style="width:120px" onmouseover="randomHover();" onmouseout="resetState();" width="120px"></span>
+                            <span class="logo-dark"> <img loading="lazy" id="TBLogo1" class="img-fluid rounded" src="/YTB/images/logo/tb-logo1.png" alt="Türkiye Bursları" style="width:120px" onmouseover="randomHover1();" onmouseout="resetState1();" width="120px"></span>
+                        </a>
+                    </div>
+                    <!--End: Logo-->
+                    <!-- Search -->
+                    <!--<div id="search">
+                        <a id="btn-search-close" class="btn-search-close" aria-label="Close search form"><i class="icon-x"></i></a>
+                        <form class="search-form" action="search-results-page.html" method="get">
+                            <input class="form-control" name="q" type="text" placeholder="Ara..." />
+                            <span class="text-muted">Yazmaya başlayın & "Enter"a basarak arayın veya "ESC"ye basarak kapatın</span>
+                        </form>
+                    </div>-->
+                    <!-- end: search -->
+                    <!--Header Extras-->
+                    <div class="header-extras">
+                        <ul>
+                            <li class="social-facebook"><a aria-label="facebook türkiye bursları" href="https://www.facebook.com/turkiyeburslari/"><i class="fab fa-facebook-f"></i></a></li>
+                            <li class="social-twitter"><a aria-label="twitter türkiye bursları" href="https://twitter.com/turkiyeburslari"><i class="fab fa-twitter"></i></a></li>
+                            <li class="social-instagram"><a aria-label="instagram türkiye bursları" href="https://www.instagram.com/turkiyeburslari/"><i class="fab fa-instagram"></i></a></li>
+                            <li class="social-youtube"><a aria-label="youtube türkiye bursları" href="https://www.youtube.com/channel/UCdxNWgqRnFMbpvKT8m_MqVg"><i class="fab fa-youtube"></i></a></li>
+                            <li>
+                                <style>
+    .disabledHref {
+        pointer-events: none;
+        cursor: default;
+    }
+</style>
+    <div class="p-dropdown">
+        <a href="/"><i class="icon-globe"></i><span>en</span></a>
+        <ul class="p-dropdown-content">
+                <li>
+                    <a aria-label="en" class="disabledHref" href="/AbpLocalization/ChangeCulture?cultureName=en&amp;returnUrl=%2Ffulltimeprograms">
+                        <span class="nav-icon">
+                            <i class="famfamfam-flags us"></i>
+                        </span>English
+                    </a>
+                </li>
+                <li>
+                    <a aria-label="tr" class="" href="/AbpLocalization/ChangeCulture?cultureName=tr&amp;returnUrl=%2Ffulltimeprograms">
+                        <span class="nav-icon">
+                            <i class="famfamfam-flags tr"></i>
+                        </span>T&#xFC;rk&#xE7;e
+                    </a>
+                </li>
+        </ul>
+    </div>
+
+                            </li>
+                        </ul>
+                    </div>
+                    <!--end: Header Extras-->
+                    <!--Navigation Resposnive Trigger-->
+                    <div id="mainMenu-trigger">
+                        <a class="lines-button x"><span class="lines"></span></a>
+                    </div>
+                    <!--end: Navigation Resposnive Trigger-->
+                    <!--Navigation-->
+                    
+<style>
+    #mainMenu nav > ul > li > a {
+        text-transform: none;
+    }
+</style>
+
+<div id="mainMenu" class="menu-rounded light; menu-center">
+    <div class="container">
+        <nav>
+            <ul>
+                            <li>
+                                <a target="_self" href="/">
+                                    HOME
+                                </a>
+                            </li>
+                            <li class="dropdown">
+                                <a href="#">
+                                    ABOUT
+                                </a>
+                                <ul class="dropdown-menu">
+                                        <li>
+                                            <a target="_self" href="/about">
+
+                                                    <img  src="https://tbbsweb.azureedge.net/tbbsweb/YOUTUBE/turkiye-burslari-2112281209239070.png" loading="lazy" alt="T&#xFC;rkiye Scholarships"  class="img-fluid" style="width:35px; height:30px;" />
+                                                T&#xFC;rkiye Scholarships
+                                            </a>
+                                        </li>
+                                        <li>
+                                            <a target="_self" href="/about/mediaandpresentation">
+
+                                                    <img  src="https://tbbsweb.azureedge.net/tbbsweb/YOUTUBE/medya-tanitim-2112281210525130.png" loading="lazy" alt="Media &amp; Promotion"  class="img-fluid" style="width:35px; height:30px;" />
+                                                Media &amp; Promotion
+                                            </a>
+                                        </li>
+                                        <li>
+                                            <a target="_self" href="/about/legislation">
+
+                                                    <img  src="https://tbbsweb.azureedge.net/tbbsweb/YOUTUBE/mevzuat-2112281211427940.png" loading="lazy" alt="Legislation"  class="img-fluid" style="width:35px; height:30px;" />
+                                                Legislation
+                                            </a>
+                                        </li>
+                                        <li>
+                                            <a target="_self" href="/about/ouroffices">
+
+                                                    <img  src="https://tbbsweb.azureedge.net/tbbsweb/YOUTUBE/ofislerimiz-2112281212174210.png" loading="lazy" alt="Offices"  class="img-fluid" style="width:35px; height:30px;" />
+                                                Offices
+                                            </a>
+                                        </li>
+                                        <li>
+                                            <a target="_self" href="/about/contact">
+
+                                                    <img  src="https://tbbsweb.azureedge.net/tbbsweb/YOUTUBE/iletisim-2112281212447050.png" loading="lazy" alt="Contact"  class="img-fluid" style="width:35px; height:30px;" />
+                                                Contact
+                                            </a>
+                                        </li>
+                                </ul>
+                            </li>
+                        <li class="dropdown mega-menu-item">
+                            <a href="#">T&#xDC;RK&#x130;YE SCHOLARSHIPS</a>
+                                <ul class="dropdown-menu">
+                                    <li class="mega-menu-content">
+                                        <div class="row">
+                                                <div class="col col-lg-5">
+                                                            <ul>
+                                                                            <li style=" line-height: 2em;">
+                                                                                <a target="_self" href="/whyturkiyescholarships">
+                                                                                    <i class="fa fa-globe fa-2x" style="min-width:50px; text-indent:15px;"></i>
+                                                                                    <span style=" padding-left: 30px; ">Why T&#xFC;rkiye Scholarships?</span>
+                                                                                </a>
+                                                                            </li>
+                                                                            <li style=" line-height: 2em;">
+                                                                                <a target="_self" href="/scholarshipsprograms">
+                                                                                    <i class="fa fa-list-alt fa-2x" style="min-width:50px; text-indent:15px;"></i>
+                                                                                    <span style=" padding-left: 30px; ">Criteria &amp; Scholarship Programs</span>
+                                                                                </a>
+                                                                            </li>
+                                                                            <li style=" line-height: 2em;">
+                                                                                <a target="_self" href="/calendar">
+                                                                                    <i class="fa fa-clock fa-2x" style="min-width:50px; text-indent:15px;"></i>
+                                                                                    <span style=" padding-left: 30px; ">Application Calendar</span>
+                                                                                </a>
+                                                                            </li>
+                                                                            <li style=" line-height: 2em;">
+                                                                                <a target="_self" href="/applysteps">
+                                                                                    <i class="fa fa-laptop fa-2x" style="min-width:50px; text-indent:15px;"></i>
+                                                                                    <span style=" padding-left: 30px; ">Application in 5 Steps</span>
+                                                                                </a>
+                                                                            </li>
+                                                                            <li style=" line-height: 2em;">
+                                                                                <a target="_self" href="/evaluationandselectionprocess">
+                                                                                    <i class="fa fa-calendar-alt fa-2x" style="min-width:50px; text-indent:15px;"></i>
+                                                                                    <span style=" padding-left: 30px; ">Evaluation and Selection Process</span>
+                                                                                </a>
+                                                                            </li>
+                                                                            <li style=" line-height: 2em;">
+                                                                                <a target="_self" href="/newstudentdirectory">
+                                                                                    <i class="fa fa-users fa-2x" style="min-width:50px; text-indent:15px;"></i>
+                                                                                    <span style=" padding-left: 30px; ">Fresher&#x27;s Guide</span>
+                                                                                </a>
+                                                                            </li>
+                                                                            <li style=" line-height: 2em;">
+                                                                                <a target="_self" href="/scholarshipsprocess">
+                                                                                    <i class="fa fa-calendar-check fa-2x" style="min-width:50px; text-indent:15px;"></i>
+                                                                                    <span style=" padding-left: 30px; ">Scholarship Procedures</span>
+                                                                                </a>
+                                                                            </li>
+                                                            </ul>
+                                                </div>
+                                                <div class="col col-lg-7">
+                                                            <ul>
+                                                                            <div class="portfolio-item img-zoom ct-photography ct-media ct-branding ct-marketing ct-webdesig">
+                                                                                <div class="portfolio-item-wrap">
+                                                                                    <div class="portfolio-image">
+                                                                                        <a href="#"><img src="https://tbbsweb.azureedge.net/tbbsweb/YOUTUBE/screenshot_2-211227070116263056.jpg" loading="lazy"  alt="https://www.youtube.com/watch?v=xVLc_nqXmw4" style="width:100%; height:100%;"></a>
+                                                                                    </div>
+                                                                                    <div class="portfolio-description">
+                                                                                        <a data-lightbox="iframe" href="https://www.youtube.com/watch?v=xVLc_nqXmw4"><i class="fa fa-play"></i></a>
+                                                                                    </div>
+                                                                                </div>
+                                                                            </div>
+                                                            </ul>
+                                                </div>
+                                        </div>
+                                    </li>
+                                </ul>
+                        </li>
+                        <li class="dropdown mega-menu-item">
+                            <a href="#">DISCOVER</a>
+                                <ul class="dropdown-menu">
+                                    <li class="mega-menu-content">
+                                        <div class="row">
+                                                <div class="col col-lg-2">
+                                                            <ul>
+                                                                            <li style="text-align:center ; "><a href="/page/education-in-turkey-2"><img src="https://tbbsweb.azureedge.net/tbbsweb/YOUTUBE/turkiyedegitim-mega-2201031426458980.jpg" loading="lazy" alt="Education in T&#xFC;rkiye"   class="img-fluid rounded p-2" style="width:100%; height:100%;">Education in T&#xFC;rkiye</a></li>
+                                                                            <li style="text-align:center ; "><a href="/turkisheducation"><img src="https://tbbsweb.azureedge.net/tbbsweb/YOUTUBE/turkceogrenmek-mega-2201031429064880.jpg" loading="lazy" alt="Learning Turkish"   class="img-fluid rounded p-2" style="width:100%; height:100%;">Learning Turkish</a></li>
+                                                                            <li style="text-align:center ; "><a href="/artandculture"><img src="https://tbbsweb.azureedge.net/tbbsweb/YOUTUBE/kultur-sanat-mega-2201031430356070.jpg" loading="lazy" alt="Art &amp; Culture"   class="img-fluid rounded p-2" style="width:100%; height:100%;">Art &amp; Culture</a></li>
+                                                                            <li style="text-align:center ; "><a href="/page/library-57"><img src="https://storagetbbsweb.blob.core.windows.net/tbbsweb/YOUTUBE/mega_menu_kutuphane_248x106px-2401230806303240.jpg" loading="lazy" alt="Library"   class="img-fluid rounded p-2" style="width:100%; height:100%;">Library</a></li>
+                                                            </ul>
+                                                </div>
+                                                <div class="col col-lg-8">
+                                                            <ul>
+                                                                            <div class="portfolio-item img-zoom ct-photography ct-media ct-branding ct-marketing ct-webdesig">
+                                                                                <div class="portfolio-item-wrap">
+                                                                                    <div class="portfolio-image">
+                                                                                        <a href="#"><img src="https://tbbsweb.azureedge.net/tbbsweb/YOUTUBE/kestrina-son-2201060653423830.jpg" loading="lazy"  alt="https://www.youtube.com/embed/eyhcOVqcQpE" style="width:100%; height:100%;"></a>
+                                                                                    </div>
+                                                                                    <div class="portfolio-description">
+                                                                                        <a data-lightbox="iframe" href="https://www.youtube.com/watch?v=eyhcOVqcQpE"><i class="fa fa-play"></i></a>
+                                                                                    </div>
+                                                                                </div>
+                                                                            </div>
+                                                            </ul>
+                                                </div>
+                                                <div class="col col-lg-2">
+                                                            <ul>
+                                                                            <li style="text-align:center ; "><a href="/travel"><img src="https://tbbsweb.azureedge.net/tbbsweb/YOUTUBE/seyahat-mega-2201031431134750.jpg" loading="lazy" alt="Travel"   class="img-fluid rounded p-2" style="width:100%; height:100%;">Travel</a></li>
+                                                                            <li style="text-align:center ; "><a href="/page/useful-links-8"><img src="https://tbbsweb.azureedge.net/tbbsweb/YOUTUBE/yararlilink-mega-2201031432080310.jpg" loading="lazy" alt="Useful Links"   class="img-fluid rounded p-2" style="width:100%; height:100%;">Useful Links</a></li>
+                                                                            <li style="text-align:center ; "><a href="/page/student-story-homepage-10"><img src="https://tbbsweb.azureedge.net/tbbsweb/YOUTUBE/ogrencihikayeleri-mega-2201031431378180.jpg" loading="lazy" alt="Student Stories"   class="img-fluid rounded p-2" style="width:100%; height:100%;">Student Stories</a></li>
+                                                            </ul>
+                                                </div>
+                                        </div>
+                                    </li>
+                                </ul>
+                        </li>
+                            <li>
+                                <a target="_self" href="/academy">
+                                    ACADEMY
+                                </a>
+                            </li>
+                            <li>
+                                <a target="_blank" href="https://turkiyemezunlari.gov.tr/">
+                                    ALUMNI
+                                </a>
+                            </li>
+                            <li>
+                                <a target="_self" href="https://www.turkiyeburslari.gov.tr/ThesisSearch?ThesisText=&amp;LevelFilter=&amp;languageFilter=&amp;ThesisScienceFilter=">
+                                    THESIS SCANNING
+                                </a>
+                            </li>
+                            <li>
+                                <a target="_blank" href="https://tbbs.turkiyeburslari.gov.tr">
+                                    APPLICATION/LOGIN
+                                </a>
+                            </li>
+
+            </ul>
+        </nav>
+    </div>
+</div>
+
+                    <!--end: Navigation-->
+                </div>
+            </div>
+        </header>
+        <!-- end: Header -->
+        <section id="page-title" data-bg-parallax="https://tbbsweb.azureedge.net/tbbsweb/Page/TurkiyeScholarhips/ScholarshipsPrograms/tamzamanliburslar.jpg">
+    <div class="container">
+        <div class="page-title">
+            <h1>Full-Time Scholarships</h1>
+        </div>
+    </div>
+</section>
+    <section>
+        <div class="container">
+            <div class="row m-b-20">
+                <div class="col-lg-12">
+                    <div class="blockquote">
+                        <small><cite>These are scholarships provided at associate, bachelor’s, master’s and PhD levels. </cite></small><p></p>
+                        <p>Before application, candidates are advised to check the equivalence and validity of the chosen fields in their countries.</p>
+
+                    </div>
+                </div>
+            </div>
+            <b><u>Scope of the Scholarship</u></b>
+            <ul>
+                <br />
+                <li><p>University and Department Placement</p></li>
+                <li><p>Monthly Stipend  <b>Undergraduate : 6.500 TL, Master’s: 9.500 TL, PhD: 13.000 TL </b></p></li>
+                <li><p>Tuition Fee</p></li>
+                <li><p>Turkish Language Course (1 Year)</p></li>
+                <li><p>Accommodation</p></li>
+                <li><p>Health Insurance</p></li>
+                <li><p>Once-off Flight Ticket (At the beginning of education and when graduating)</p></li>
+            </ul>
+        </div>
+    </section>
+    <!-- ÖN LISANS-->
+    <section>
+        <div class="container">
+            <div class="row">
+                <div class="col-lg-4">
+                    <img loading="lazy" alt="Türkiye Scholarships" src="https://tbbsweb.azureedge.net/tbbsweb/Page/TurkiyeScholarhips/ScholarshipsPrograms/on-lisans-1.png" style="width:80%">
+                </div>
+                <div class="col-lg-8">
+                    <h5 class="card-title text-center"><b style="font-size:2rem;">Associate Degree Scholarship Programs</b><br />(Technical and Vocational Education and Training)</h5><br />                                                                                                                                                                                       <p class="card-text">Two-year associate degree programs offer students the opportunity to shape their careers by adding professional knowledge and skills. Applications are received via the Türkiye Scholarships Application System (TBBS) between 10 January and 20 February, which is the application period every year.</p>
+                    <br />
+                    <p class="card-text">For available departments and universities please check our website.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+    <!-- ÖN LISANS -->
+    <!-- LISANS -->
+    <section style="background-color: #e8e8e8;">
+        <div class="container">
+            <div class="row">
+                <div class="col-lg-4">
+                    <img loading="lazy" alt="Türkiye Scholarships" src="https://tbbsweb.azureedge.net/tbbsweb/Page/TurkiyeScholarhips/ScholarshipsPrograms/lisans-1.png" style="width:80%">
+                </div>
+                <div class="col-lg-8">
+                    <h5 class="card-title text-center"><b style="font-size:2rem;">Bachelor’s Scholarship Program </b></h5><br />
+                    <p class="card-text ">Applications for the scholarship program, which provides education in numerous departments in the fields of engineering, social sciences, health sciences, basic sciences, are received between 10 January and 20 February, which is the application period every year through the Türkiye Scholarships Application System (TBBS). </p>
+                    <br />
+                    <p class="card-title">Before applying, you can search for suitable programmes using the search engine on our website. </p>
+                </div>
+            </div>
+        </div>
+    </section>
+    <!-- LISANS ÜSTÜ -->
+    <section style="background-color: #FFF;">
+        <div class="container">
+            <div class="row">
+                <div class="col-lg-4">
+                    <img loading="lazy" alt="Türkiye Scholarships" src="https://tbbsweb.azureedge.net/tbbsweb/Page/TurkiyeScholarhips/ScholarshipsPrograms/lisansutu-1.png" style="width:100%">
+                </div>
+                <div class="col-lg-8">
+                    <h5 class="card-title text-center"><b style="font-size:2rem;">Graduate Scholarship Program</b></h5><br />
+                    <p class="card-text">Various programs are offered at the master’s and PhD levels in the fields of social sciences, humanities, natural sciences and engineering at prestigious universities in Türkiye. Graduate Scholarship Programme applications are received via the Türkiye Scholarships Application System (TBBS) between 10 January and 20 February, which is the application period every year.</p>
+                    <br />
+                    <p class="card-title">Türkiye Scholarships does not award scholarships in the field of health sciences.</p>
+                    <br />
+                    <p class="card-title">The universities and departments that candidates can choose may vary depending on the educational background of the candidates. Candidates can only choose from the universities and departments offered to them in the system. Before applying, you can search for suitable programmes using the search engine on our website.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+    <!-- SANAT -->
+    <section style="background-color: #e5b6c0;">
+        <div class="container">
+            <div class="row">
+                <div class="col-lg-4">
+                    <img loading="lazy" alt="Türkiye Scholarships" src="https://tbbsweb.azureedge.net/tbbsweb/Page/TurkiyeScholarhips/ScholarshipsPrograms/sanat-1.png" style="width:100%">
+                </div>
+                <div class="col-lg-8">
+                    <div class="">
+                        <div class="card-body">
+                            <h5 class="card-title text-center"><b style="font-size:2rem;">Art Scholarship Program  </b></h5><br />
+                            <p class="card-text ">The Arts Scholarship Programme provides scholarships to international students at the undergraduate, graduate and PhD levels in the fields of performing arts, music and fine arts at Ankara Music and Fine Arts University, Ankara Hacı Bayram Veli University and İstanbul Technical University. Art Scholarship Programme applications are received via the Türkiye Scholarships Application System (TBBS) between 10 January and 20 February, which is the application period every year.</p>
+                            <br />
+                            <p class="card-title">The departments that can be applied for within the scope of the Art Scholarship Program are as follows:</p>
+                        </div>
+                        <div class="row">
+                            <div class="col-sm-10">
+                                <h5 style="text-align:center"><b>Music and Performing Arts</b></h5>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-sm-6">
+                                <ul>
+                                    <li>
+                                        Instrument Education ( Bachelor's Degree)
+                                    </li>
+                                    <li>
+                                        Voice Training ( Bachelor's Degree)
+                                    </li>
+                                    <li>
+                                        Music Technology ( Bachelor's Degree)
+                                    </li>
+                                    <li>
+                                        Music Theory ( Bachelor's Degree)
+                                    </li>
+                                    <li>
+                                        Musicology ( Bachelor's Degree)
+                                    </li>
+                                    <li>
+                                        Instrument Education (Master's Degree)
+                                    </li>
+                                    <li>
+                                        Music Technologies (Master's Degree)
+                                    </li>
+                                </ul>
+                                <br />
+                            </div>
+                            <div class="col-sm-6">
+                                <ul>
+                                    <li>
+                                        Music Theory (Master's Degree)
+                                    </li>
+                                    <li>
+                                        Musicology (Master's Degree)
+                                    </li>
+                                    <li>
+                                        Voice Education (Master's Degree)
+                                    </li>
+                                    <li>
+                                        Instrument-Sound (Master's Degree)
+                                    </li>
+                                    <li>
+                                        Music Theory and Composition (Master's Degree)
+                                    </li>
+                                    <li>
+                                        Music Sciences ( PhD)
+                                    </li>
+                                </ul>
+                                <br />
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-sm-8">
+                                <h5 class="card-title"><b>Fine Arts</b></h5>
+                                <ul>
+                                    <li>
+                                        Photography and Video ( Bachelor's Degree)
+                                    </li>
+                                    <li>
+                                        Painting ( Bachelor's Degree)
+                                    </li>
+                                    <li>
+                                        Visual Communication Design ( Bachelor's Degree)
+                                    </li>
+                                </ul>
+                                <br />
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+    <!-- MERIT -->
+    <section style="background-color: #FFF;">
+        <div class="container">
+            <div class="row">
+                <div class="col-lg-4">
+                    <img loading="lazy" alt="Türkiye Scholarships" src="https://tbbsweb.azureedge.net/tbbsweb/Page/TurkiyeScholarhips/ScholarshipsPrograms/merit-1.png" style="width:100%">
+                </div>
+                <div class="col-lg-8">
+                    <h5 class="card-title text-center"><b style="font-size:2rem;">Merit Scholarship Program</b></h5><br />
+                    <p class="card-text">Merit Scholarship Program is designed for international students with outstanding academic achievement. Within the scope of the Merit Scholarship Program, students who have completed their studies with a high grade point average and have obtained high scores in international language proficiency and academic qualification examinations determined by the Presidency are eligible for evaluation.</p>
+                    <p class="card-title">Students who granted Merit Scholarship Program will receive a monthly stipend that is twice the regular scholarship amount.</p>
+                    <p class="card-title">Please check the required criteria for the Merit Scholarship Program for each level of education.</p>
+                    <div class="row">
+                        <div class="col-lg-4" data-animate="fadeInUp" data-animate-delay="600">
+                            <div class="icon-box effect medium border small">
+                                <div class="icon">
+                                    <a data-target="#ModalLicance" data-toggle="modal" data-target="#ModalLicance" href="#"><i class="far fa-lightbulb"></i></a>
+                                </div>
+                                <h3><a data-target="#ModalLicance" data-toggle="modal" data-target="#ModalLicance" href="#">Requirements for Undergraduates</a></h3>
+                            </div>
+                        </div>
+                        <div class="col-lg-4" data-animate="fadeInUp" data-animate-delay="600">
+                            <div class="icon-box effect medium border small">
+                                <div class="icon">
+                                    <a data-target="#ModalMaster" data-toggle="modal" data-target="#ModalMaster" href="#"><i class="far fa-lightbulb"></i></a>
+                                </div>
+                                <h3><a data-target="#ModalMaster" data-toggle="modal" data-target="#ModalMaster" href="#">Requirements for Master’s</a></h3>
+                            </div>
+                        </div>
+                        <div class="col-lg-4" data-animate="fadeInUp" data-animate-delay="600">
+                            <div class="icon-box effect medium border small">
+                                <div class="icon">
+                                    <a data-target="#ModalPhD" data-toggle="modal" data-target="#ModalPhD" href="#"><i class="far fa-lightbulb"></i></a>
+                                </div>
+                                <h3><a data-target="#ModalPhD" data-toggle="modal" data-target="#ModalPhD" href="#">Requirements for PhD</a></h3>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+    <!--Modal Licance -->
+    <div class="modal fade" id="ModalLicance" tabindex="-1" role="modal" aria-labelledby="modal-label-3" aria-hidden="true">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+
+                <div class="modal-body">
+                    <h4>Requirements for Undergraduates</h4>
+
+                    <table class="table table-bordered">
+                        <thead>
+                            <tr>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <th scope="row">1</th>
+                                <td>General Weighted Average (GWA)</td>
+                                <td>90%</td>
+                            </tr>
+                            <tr>
+                                <th rowspan="2" scope="row">2</th>
+                                <td>Academic Qualification Exam Score </td>
+                                <td>
+                                    <b>• Scholastic Aptitude Test (SAT)</b> <br>
+                                    SAT 1400 (Math 680/800) for engineering departments SAT 1350 for other departments <br>
+                                    or <br>
+                                    <b>• International Baccalaureate (IB)</b> <br>
+                                    minimum 33  (High Level (HL) must be achieved at least for one of the subjects with regard to the applied programme.)
+                                </td>
+                            </tr>
+                            <tr>
+                                <th scope="row">Foreign Language Proficiency Exam Score</th>
+                                <td>
+                                    • TOEFL IBT 80/120 or <br>
+                                    • IELTS 6.5/9.0
+                                </td>
+                            </tr>
+
+                            <tr>
+                                <th scope="row">3</th>
+                                <td>National Examination Achievement Degree</td>
+                                <td>• The highest ranked ones in the national examinations of their own countries (Top 10)</td>
+                            </tr>
+
+                            <tr>
+                                <th scope="row">4</th>
+                                <td>International Science Olympiads</td>
+                                <td>
+                                    • To be holder of gold, silver or bronze medals from international science olympiads recognised and participated by the Scientific and Technological Research Council of Türkiye <b>(TÜBİTAK)</b><br>
+                                    • International Mathmetical Olympiad (http://www.imo-official.org/)<br>
+                                    • International Physics Olympiad  (https://www.ipho-new.org/)<br>
+                                    • International Science Olympiad  (http://www.ibo-info.org/)<br>
+                                    • International Olympiad in Informatics (http://www.ioinformatics.org/index.shtml)<br>
+                                    • International Astronomy and Astrophysics Olympiad(https://www.ioaastrophysics.org/)<br>
+                                </td>
+                            </tr>
+                            <tr>
+                                <th colspan="3" scope="row">In addition to Article 1, you are required to fulfil at least one of the remaining three conditions.</th>
+
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="modal-footer">
+                    <button data-dismiss="modal" class="btn btn-b" type="button">Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    <!-- end: Modal Licance -->
+    <!--Modal Master -->
+    <div class="modal fade" id="ModalMaster" tabindex="-1" role="modal" aria-labelledby="modal-label-3" aria-hidden="true">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-body">
+                    <h4>Requirements for Master’s</h4>
+                    <table class="table table-bordered">
+                        <thead>
+                            <tr>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <th scope="row">1</th>
+                                <td>General Weighted Average (GWA)</td>
+                                <td>90%</td>
+                            </tr>
+                            <tr>
+                                <th scope="row">2</th>
+                                <td>Academic Qualification Exam Score</td>
+                                <td>
+
+                                    <b>•  Academic Personnel and Postgraduate Education Entrance Exam(ALES)</b> <br>
+                                    ALES Quantitative 80 for engineering departments<br>
+                                    ALES Quantitative 75 for science departments<br>
+                                    ALES Equal Weight 75 for other departments<br>
+                                    or<br>
+                                    <b>• Graduate Record Examinations (GRE)</b> <br>
+                                    GRE Quantitative 155 for engineering departments<br>
+                                    GRE Quantitative 153 for other departments<br>
+                                </td>
+                            </tr>
+                            <tr>
+                                <th scope="row">3</th>
+                                <td>Foreign Language Proficiency Exam Score</td>
+                                <td>
+                                    • TOEFL IBT 90/120<br>
+                                    veya<br>
+                                    • IELTS 7.0/9.0<br>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="modal-footer">
+                    <button data-dismiss="modal" class="btn btn-b" type="button">Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    <!-- end: Modal Master -->
+    <!--Modal PhD -->
+    <div class="modal fade" id="ModalPhD" tabindex="-1" role="modal" aria-labelledby="modal-label-3" aria-hidden="true">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-body">
+                    <h4>Requirements for PhD</h4>
+                    <table class="table table-bordered">
+                        <thead>
+                            <tr>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <th scope="row">1</th>
+                                <td>General Weighted Average (GWA)</td>
+                                <td>90%</td>
+                            </tr>
+                            <tr>
+                                <th scope="row">2</th>
+                                <td>Academic Qualification Exam Score </td>
+                                <td>
+                                    <b>• Academic Personnel and Postgraduate Education Entrance Exam (ALES)</b> <br>
+                                    ALES Quantitative 85 for engineering departments<br>
+                                    ALES Quantitative 75 for science departments<br>
+                                    ALES Equal Weight 75 for other departments<br>
+                                    or<br>
+                                    <b>• Graduate Record Examinations (GRE)</b> <br>
+                                    GRE Quantitative 160 for engineering departments<br>
+                                    GRE Quantitative 157 for other departments<br>
+                                </td>
+                            </tr>
+                            <tr>
+                                <th scope="row">3</th>
+                                <td>Foreign Language Proficiency Exam Score</td>
+                                <td>
+                                    • TOEFL IBT 90/120<br>
+                                    veya<br>
+                                    • IELTS 7.0/9.0<br>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="modal-footer">
+                    <button data-dismiss="modal" class="btn btn-b" type="button">Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    <!-- end: Modal PhD -->
+
+
+        <!-- Footer -->
+        <footer id="footer" style="background-image:url(/YTB/images/ytb_footer_filigran_200x176.jpg);">
+            <div class="footer-content text-light">
+                <div class="container">
+                    <div class="row">
+
+                        <div class="col-lg-3">
+                            <div class="widget">
+                                <p class="mb-3"><a href="https://www.ytb.gov.tr"><img src="/YTB/images/logo/footerlogoytb.png" style="width:160px" alt="YTB Logo" loading="lazy"></a></p>
+                                <p class="mb-3"><a href="https://www.turkiyemezunlari.gov.tr"><img src="/YTB/images/logo/tm-footer-logo.png" style="width:160px" alt="TM Logo" loading="lazy"></a></p>
+                                <p class="mb-3"><a href="https://www.goturkiye.com/"><img src="/YTB/images/Logolar/goturkey.png" style="width:160px" loading="lazy" alt="Go Turkey Logo"></a></p>
+                                <a href="https://tbbs.turkiyeburslari.gov.tr" class="btn btn-inverted" target="_blank">Application/Log in</a>
+                            </div>
+                        </div>
+                        <div class="col-lg-9">
+                            
+<div class="row">
+
+
+        <div class="col-lg-4">
+            <div class="widget">
+                <div class="widget-title" style="text-transform: none;">ABOUT</div>
+                    <ul class="list">
+                            <li><a href="/about" style="text-transform: capitalize;">T&#xFC;rkiye Scholarships</a></li>
+                            <li><a href="/about/mediaandpresentation" style="text-transform: capitalize;">Media &amp; Promotion</a></li>
+                            <li><a href="/about/legislation" style="text-transform: capitalize;">Legislation</a></li>
+                            <li><a href="/about/ouroffices" style="text-transform: capitalize;">Offices</a></li>
+                            <li><a href="/about/contact" style="text-transform: capitalize;">Contact</a></li>
+                    </ul>
+            </div>
+        </div>
+        <div class="col-lg-4">
+            <div class="widget">
+                <div class="widget-title" style="text-transform: none;">T&#xDC;RK&#x130;YE SCHOLARSHIPS</div>
+                    <ul class="list">
+                            <li><a href="/whyturkiyescholarships" style="text-transform: capitalize;">Why T&#xFC;rkiye Scholarships?</a></li>
+                            <li><a href="/scholarshipsprograms" style="text-transform: capitalize;">Criteria &amp; Scholarship Programs</a></li>
+                            <li><a href="/calendar" style="text-transform: capitalize;">Application Calendar</a></li>
+                            <li><a href="/applysteps" style="text-transform: capitalize;">Application in 5 Steps</a></li>
+                            <li><a href="/evaluationandselectionprocess" style="text-transform: capitalize;">Evaluation and Selection Process</a></li>
+                            <li><a href="/newstudentdirectory" style="text-transform: capitalize;">Fresher&#x27;s Guide</a></li>
+                            <li><a href="/scholarshipsprocess" style="text-transform: capitalize;">Scholarship Procedures</a></li>
+                    </ul>
+            </div>
+        </div>
+        <div class="col-lg-4">
+            <div class="widget">
+                <div class="widget-title" style="text-transform: none;">DISCOVER</div>
+                    <ul class="list">
+                            <li><a href="/travel" style="text-transform: capitalize;">Travel</a></li>
+                            <li><a href="/page/education-in-turkey-2" style="text-transform: capitalize;">Education in T&#xFC;rkiye</a></li>
+                            <li><a href="/turkisheducation" style="text-transform: capitalize;">Learning Turkish</a></li>
+                            <li><a href="/artandculture" style="text-transform: capitalize;">Art &amp; Culture</a></li>
+                            <li><a href="/page/student-story-homepage-10" style="text-transform: capitalize;">Student Stories</a></li>
+                            <li><a href="/page/useful-links-8" style="text-transform: capitalize;">Useful Links</a></li>
+                            <li><a href="/page/library-57" style="text-transform: capitalize;">Library</a></li>
+                    </ul>
+            </div>
+        </div>
+</div>
+
+
+
+
+                        </div>
+                        <div class="col-lg-12">
+                            © 2026 T&#xDC;RK&#x130;YE SCHOLARSHIPS
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </footer>
+        <!-- end: Footer -->
+    </div>
+    <!-- end: Body Inner -->
+    <!-- Scroll top -->
+    <a id="scrollTop"><i class="icon-chevron-up"></i><i class="icon-chevron-up"></i></a>
+    <!--Plugins-->
+    <script src="https://tbbsweb.azureedge.net/tbbsweb/WebFiles/js/plugins.min.js"></script>
+    <!--Template functions-->
+    <script src="https://tbbsweb.azureedge.net/tbbsweb/WebFiles/js/functions.min.js"></script>
+    <script>
+        if ($("#particles-stars").length > 0) {
+            $(document.body).append('<script src="/YTB/plugins/particles/particles.js" type="text/javascript"></sc' + 'ript>');
+            $(document.body).append('<script src="/YTB/plugins/particles/particles-stars.js" type="text/javascript"></sc' + 'ript>');
+        }
+        if ($("#particles-dots").length > 0) {
+            $(document.body).append('<script src="/YTB/plugins/particles/particles.js" type="text/javascript"></sc' + 'ript>');
+            $(document.body).append('<script src="/YTB/plugins/particles/particles-dots.js" type="text/javascript"></sc' + 'ript>');
+        }
+    </script>
+    <script src="https://tbbsweb.azureedge.net/tbbsweb/WebFiles/js/logo.min.js"></script>
+
+    <!-- Google tag (gtag.js) -->
+    <script src="https://www.google-analytics.com/analytics.js" async></script>
+    <script async src=https://www.googletagmanager.com/gtag/js?id=G-TRJ9GRFXVC></script>
+    <script>
+        window.dataLayer = window.dataLayer || [];
+        function gtag() { dataLayer.push(arguments); }
+        gtag('js', new Date());
+        gtag('config', 'G-TRJ9GRFXVC');
+    </script>
+    <!-- Google Tag Manager -->
+    <script>
+        (function (w, d, s, l, i) {
+            w[l] = w[l] || []; w[l].push({
+                'gtm.start':
+                    new Date().getTime(), event: 'gtm.js'
+            }); var f = d.getElementsByTagName(s)[0],
+                j = d.createElement(s), dl = l != 'dataLayer' ? '&l=' + l : ''; j.async = true; j.src =
+                    'https://www.googletagmanager.com/gtm.js?id=' + i + dl; f.parentNode.insertBefore(j, f);
+        })(window, document, 'script', 'dataLayer', 'GTM-WV58TWX');</script>
+    <!-- End Google Tag Manager -->
+
+    
+
+</body>
+</html>

@@ -1,12 +1,18 @@
 package seeders
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"time"
+
+	"go.laravel.com/db"
+	"go.laravel.com/model"
+
+	"app/models"
 )
 
 // seedRecord is one scholarship entry in data/scholarships.seed.json.
@@ -173,4 +179,99 @@ func slugify(name string) string {
 	}
 
 	return strings.Trim(b.String(), "-")
+}
+
+// adapterSource is a seed source that has a scraper adapter.
+type adapterSource struct {
+	Key      string
+	URL      string
+	Interval int
+}
+
+// adapterSources maps a seed provider to its adapter. The key is the
+// scraper_key the adapters register under, so a seeded source is scrapable.
+var adapterSources = map[string]adapterSource{
+	"Hungarian Government":      {Key: "stipendium-hungaricum", URL: "https://stipendiumhungaricum.hu/apply/", Interval: 1440},
+	"DFAT Australia":            {Key: "australia-awards", URL: "https://www.dfat.gov.au/people-to-people/australia-awards/australia-awards-scholarships", Interval: 1440},
+	"NIIED / Korean Government": {Key: "study-in-korea", URL: "https://www.studyinkorea.go.kr/ko/plan/scholarship.do", Interval: 1440},
+	"YTB / TDV / Ibn Haldun":    {Key: "turkiye-burslari", URL: "https://www.turkiyeburslari.gov.tr/fulltimeprograms", Interval: 60},
+}
+
+// sourceScraperKey returns the scraper_key for a seed source, using the
+// adapter key when the source has one.
+func sourceScraperKey(name string) string {
+	if adapter, ok := adapterSources[name]; ok {
+		return adapter.Key
+	}
+
+	return slugify(name)
+}
+
+// sourceURL returns the adapter URL for a seed source, or "".
+func sourceURL(name string) string {
+	if adapter, ok := adapterSources[name]; ok {
+		return adapter.URL
+	}
+
+	return ""
+}
+
+// sourceInterval returns the scrape interval for a seed source, or 0 to use
+// the column default.
+func sourceInterval(name string) int {
+	if adapter, ok := adapterSources[name]; ok {
+		return adapter.Interval
+	}
+
+	return 0
+}
+
+// findOrCreateSource loads a seed source by its scraper_key, creating it on
+// first seed. A URL an admin already entered is never overwritten.
+func findOrCreateSource(ctx context.Context, name, country string) (models.Source, error) {
+	key := sourceScraperKey(name)
+
+	source, err := model.Query[models.Source]().WhereEq("scraper_key", key).First(ctx)
+	if err == nil {
+		values := db.Values{}
+
+		if source.URL == "" {
+			if url := sourceURL(name); url != "" {
+				values["url"] = url
+			}
+		}
+		if source.ScrapeIntervalMinutes == 0 {
+			if interval := sourceInterval(name); interval != 0 {
+				values["scrape_interval_minutes"] = interval
+			}
+		}
+
+		if len(values) > 0 {
+			if err := model.Update(ctx, &source, values); err != nil {
+				return models.Source{}, err
+			}
+		}
+
+		return source, nil
+	}
+
+	if !db.IsNotFound(err) {
+		return models.Source{}, err
+	}
+
+	source = models.Source{
+		Name:                  name,
+		URL:                   sourceURL(name),
+		Country:               country,
+		ScraperKey:            key,
+		HealthStatus:          models.HealthUnknown,
+		ScrapeIntervalMinutes: sourceInterval(name),
+		IsActive:              true,
+	}
+
+	if err := model.Create(ctx, &source); err != nil {
+		return models.Source{}, err
+	}
+
+	return source, nil
 }

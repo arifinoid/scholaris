@@ -2,15 +2,11 @@ package seeders
 
 import (
 	"context"
-
-	"go.laravel.com/db"
-	"go.laravel.com/model"
-
-	"app/models"
 )
 
 // sources creates one Source row per distinct source in the seed catalog.
-// It is safe to run repeatedly: rows are matched by scraper_key.
+// It is safe to run repeatedly: rows are matched by scraper_key, and a URL an
+// admin already entered is never overwritten.
 func sources(ctx context.Context) error {
 	records, err := loadSeed()
 	if err != nil {
@@ -26,19 +22,7 @@ func sources(ctx context.Context) error {
 		}
 		seen[name] = true
 
-		values := db.Values{
-			"name":          name,
-			"url":           "",
-			"country":       record.Country,
-			"scraper_key":   slugify(name),
-			"health_status": string(models.HealthUnknown),
-			"is_active":     true,
-		}
-
-		if _, _, err := model.UpdateOrCreate[models.Source](ctx,
-			db.Values{"scraper_key": slugify(name)},
-			values,
-		); err != nil {
+		if _, err := findOrCreateSource(ctx, name, record.Country); err != nil {
 			return err
 		}
 	}

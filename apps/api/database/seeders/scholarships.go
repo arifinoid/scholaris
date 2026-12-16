@@ -19,16 +19,7 @@ func scholarships(ctx context.Context) error {
 	}
 
 	for _, record := range records {
-		source, _, err := model.FirstOrCreate[models.Source](ctx,
-			db.Values{"scraper_key": slugify(seedSourceKey(record))},
-			db.Values{
-				"name":          seedSourceKey(record),
-				"url":           "",
-				"country":       record.Country,
-				"health_status": string(models.HealthUnknown),
-				"is_active":     true,
-			},
-		)
+		source, err := findOrCreateSource(ctx, seedSourceKey(record), record.Country)
 		if err != nil {
 			return err
 		}
