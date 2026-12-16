@@ -68,6 +68,11 @@ Version 0.3 · 2026-12-16 · Phases, not dates. Each phase has exit criteria.
   failed logins per email+IP, 120/min writes per user, 30/min uploads, 30/min
   scholarship reports. Loopback is trusted as a reverse proxy so the limit is
   keyed on the real visitor IP rather than collapsing to `127.0.0.1`.
+- **Accessibility pass** — shipped: inputs carry an accessible name linked to
+  their visible label, touch targets reach 44pt, controls grow with the font
+  scale, notices announce success/error, unread notifications are named, and
+  tinted text meets AA contrast. Two findings were defects in `@gluestack-ui`
+  defaults, worked around in our components.
 
 **Exit:** push reaches Android/iOS/web; web links are shareable; reports enter the moderation queue.
 
