@@ -99,6 +99,14 @@ in
       default = "${dataDir}/web";
       description = "Directory holding the static web export.";
     };
+
+    # Expo Push needs no credential, so it is on by default. Set to false to
+    # deliver push reminders as in-app notifications instead.
+    pushEnabled = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = "Whether reminders are sent through Expo Push.";
+    };
   };
 
   config = lib.mkIf cfg.enable {
@@ -192,6 +200,7 @@ in
         GOOGLE_REDIRECT_URI=https://${cfg.domain}/api/v1/auth/google/callback
 
         SERVICE_TOKEN=${config.sops.placeholder."scholaris/service_token"}
+        EXPO_PUSH_ENABLED=${lib.boolToString cfg.pushEnabled}
         VAPID_PUBLIC_KEY=${config.sops.placeholder."scholaris/vapid_public_key"}
         VAPID_PRIVATE_KEY=${config.sops.placeholder."scholaris/vapid_private_key"}
       '';

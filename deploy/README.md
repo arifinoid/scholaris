@@ -63,6 +63,13 @@ MinIO uses, so switching providers needs no new secrets. The bucket must be
 **private** — downloads are authorized by the API and streamed through
 `GET /api/v1/me/documents/{id}/download`, never served from a public URL.
 
+### Push
+
+Reminders are delivered through Expo Push, which needs no credential, so it is
+on by default. `services.scholaris.pushEnabled = false;` renders
+`EXPO_PUSH_ENABLED=false`, and push reminders fall back to in-app notifications
+instead. Device tokens are stored per user and deleted when Expo rejects them.
+
 Postgres listens on localhost only. The module's `pg_hba.conf` uses loopback-only
 `trust` so no password hash has to be generated at eval time; the `scholaris`
 role owns the `scholaris` database. Tighten this to md5/scram (and set the role

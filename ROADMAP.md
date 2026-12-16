@@ -55,12 +55,16 @@ Version 0.3 · 2026-12-16 · Phases, not dates. Each phase has exit criteria.
   (`scholarships.search_vector`, GIN-indexed).
 - **Bookmarks** — covered by the tracker's "save to tracker", which creates a
   `UserApplication`; no separate bookmark model.
-- Web build (`react-native-web`) + basic SEO + share links.
-- Correction reports + moderation API (the model and migration already exist).
-- Push notifications (Expo → FCM/APNs); web push VAPID follows.
-- Basic analytics, crash reporting (Sentry).
-- **Rate limiting** on auth + write endpoints — this is the second-to-last phase,
-  right before the admin UI.
+- **Web build (`react-native-web`) + SEO + share links** — shipped: per-page
+  `document.title`/OG tags, `/scholarships/:slug` deep links, native share action.
+- **Correction reports + moderation API** — shipped: `POST /scholarships/{id}/report`
+  and `/admin/reports`; the mobile report form follows in this phase.
+- **Push notifications (Expo → FCM/APNs)** — backend shipped: `/me/push-tokens`,
+  Expo delivery, push reminder channel. Mobile registration follows; web push
+  (VAPID) stays a follow-up.
+- Basic analytics, crash reporting (Sentry) — not started.
+- **Rate limiting** on auth + write endpoints — shipped: 20/min auth per IP, 5/min
+  failed logins per email+IP, 120/min writes per user, 30/min uploads.
 
 **Exit:** push reaches Android/iOS/web; web links are shareable; reports enter the moderation queue.
 
