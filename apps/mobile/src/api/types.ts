@@ -15,18 +15,19 @@ export type Funding = 'fully' | 'partial' | 'unknown';
 
 export type SourceHealthStatus = 'unknown' | 'healthy' | 'degraded' | 'down';
 
+/**
+ * The public Source representation. The scholarship detail and application
+ * summaries embed it; the scholarship list omits it, so `source` is absent from
+ * list rows rather than null.
+ */
 export interface Source {
   id: number;
   name: string;
   url: string;
   country: string;
   health_status: SourceHealthStatus;
+  /** Only the scholarship detail carries the scrape timestamp. */
   last_scraped_at?: string | null;
-  /** Present on list rows (full Source); omitted by the detail payload. */
-  scraper_key?: string;
-  is_active?: boolean;
-  created_at?: string;
-  updated_at?: string;
 }
 
 export interface DocumentRequirement {
@@ -240,7 +241,10 @@ export interface AuthUser {
   name: string;
   email: string;
   role: 'user' | 'admin';
-  /** Preferred UI locale returned by `GET /me`; absent on login responses. */
+  /**
+   * Preferred UI locale. Login, registration, and `GET /me` return the same
+   * resource, so a session is localized without waiting for the profile fetch.
+   */
   locale?: string;
   /** Master switch for the reminder pipeline; defaults to `true`. */
   reminders_enabled?: boolean;
