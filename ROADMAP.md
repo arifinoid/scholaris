@@ -49,10 +49,15 @@ Version 0.3 · 2026-12-16 · Phases, not dates. Each phase has exit criteria.
 
 **Exit:** scraped data lands and is verified; email reminders arrive on time (end-to-end test).
 
-## Phase 4 — Push, Web & Polish (2–3 weeks)
-- Push notifications (Expo → FCM/APNs) + web push VAPID.
+## Phase 4 — Push, Web & Polish (in progress)
+- **Full-text search** — shipped in Phase 1: the `q` filter queries a Postgres
+  `tsvector` generated column over name, provider, country and eligibility
+  (`scholarships.search_vector`, GIN-indexed).
+- **Bookmarks** — covered by the tracker's "save to tracker", which creates a
+  `UserApplication`; no separate bookmark model.
 - Web build (`react-native-web`) + basic SEO + share links.
-- Bookmarks/share, full-text search, correction reports + moderation.
+- Correction reports + moderation API (the model and migration already exist).
+- Push notifications (Expo → FCM/APNs); web push VAPID follows.
 - Basic analytics, crash reporting (Sentry).
 - **Rate limiting** on auth + write endpoints — this is the second-to-last phase,
   right before the admin UI.
