@@ -65,13 +65,20 @@ Root `package.json` with `"workspaces": ["apps/*", "packages/*"]`, managed by **
 
 ```
 Source
-  id, name, url, country, scraper_key, health_status, last_scraped_at, is_active
+  id, name, url, country, scraper_key, health_status, last_scraped_at,
+  scrape_interval_minutes, is_active
 
 Scholarship
   id, slug, name, provider, country, level, funding,
   status (draft|open|closed|announced), deadline_at, announced_at,
   duration, language, eligibility_summary, benefits, url, source_id,
-  created_by, verified_at, stale_flag, search_vector, timestamps
+  external_id, created_by, verified_at, stale_flag, last_scraped_at,
+  search_vector, timestamps
+
+ScrapeRun
+  id, source_id, status (pending|running|success|failed), started_at,
+  finished_at, duration_ms, fetched_count, created_count, updated_count,
+  skipped_count, error, timestamps
 
 DocumentRequirement
   id, scholarship_id, name, is_required, description, sort_order
@@ -101,7 +108,8 @@ Notification
   id, user_id, kind, title, body, read_at, created_at
 
 Reminder
-  id, user_application_id, trigger_at, channel, status, sent_at, error, attempts
+  id, user_application_id, trigger_at, channel, status, sent_at,
+  dispatched_at, error, attempts
 
 CorrectionReport
   id, user_id, scholarship_id, field, message, status, reviewed_by
@@ -157,7 +165,7 @@ Admin (role `admin`, role-gated UI inside the same app):
 - Google login via Laravel's social login support.
 - Roles stored on `User`; admin actions guarded by an ability/authorization check.
 - Rate limiting on auth + write endpoints; CORS allowlist for the web origin.
-- Uploads: mime/size validation, private bucket, random object keys; optional AV hook.
+- Uploads: **max 10 MB**, mime `pdf|png|jpg|jpeg`; private bucket, random object keys; optional AV hook.
 - Secrets via env / NixOS secrets; never committed.
 
 ## 9. i18n
@@ -192,7 +200,7 @@ Admin (role `admin`, role-gated UI inside the same app):
 |---|---|---|
 | Backend framework | **Laravel for Go** | official Laravel framework; full-stack out of the box |
 | Search | **Postgres `tsvector`** | free, enough for MVP, zero extra ops |
-| File storage | **MinIO on VPS** | free, S3-compatible, self-hosted |
+| File storage | **Cloudflare R2** (prod) + MinIO (staging) | S3-compatible; R2 free tier avoids egress fees, MinIO keeps self-hosted staging |
 | Queue | **Database driver** | free, no Redis |
 | Push mobile | **Expo Push (free tier)** | free, fast, no self-hosted push server |
 | Push web | **Web push VAPID** | free, self-hosted |
