@@ -21,6 +21,8 @@ func API(route *routing.Router, cfg *config.Config) {
 	route.Get("/health", health.Show)
 	route.Get("/scholarships", scholarships.Index)
 	route.Get("/scholarships/{slug}", scholarships.Show)
+	route.Post("/scholarships/{id}/report", mehttp.ReportStore).
+		Middleware(auth.Via(authhttp.BearerToken), web.MiddlewareFunc(middleware.RequireAuth))
 	route.Get("/meta/filters", meta.Filters)
 
 	authn := route.Prefix("/auth").Middleware(throttle(20, "auth"))
@@ -89,6 +91,9 @@ func API(route *routing.Router, cfg *config.Config) {
 	admin.Post("/sources/{id}/run", adminhttp.SourcesRun)
 
 	admin.Get("/scrape-runs", adminhttp.ScrapeRunsIndex)
+
+	admin.Get("/reports", adminhttp.ReportsIndex)
+	admin.Patch("/reports/{id}", adminhttp.ReportsUpdate)
 }
 
 func version(*web.Request) *web.Response {
