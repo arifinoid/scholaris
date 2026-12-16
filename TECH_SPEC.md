@@ -143,13 +143,14 @@ Admin (role `admin`, role-gated UI inside the same app):
 
 ## 6. Scraping Design
 
-- **Per-source adapter** (`app/scraper/sources/<key>`): fetch → parse (HTML selectors / JSON-LD / meta) → normalize → upsert.
-- **Schedule:** a Laravel scheduled command runs per-source cadence (hourly popular, daily the rest) and dispatches queued jobs with a per-source concurrency limit + politeness delay.
-- **Normalize:** map to the `Scholarship` schema; extract deadline (with timezone), documents, steps; keep a raw snapshot for diffing.
-- **Health check:** expected fields + count sanity; on failure set `health_status=degraded` and skip writes.
-- **Stale detection:** source no longer lists a scholarship, or deadline passed with no update → `stale_flag=true` + admin notification.
-- **Admin override:** any scraped field is editable; edits are protected from blind overwrite (diff + confirm).
-- **Observability:** `scrape_run` log (source, started, fetched, upserted, errors) shown in admin.
+- **Per-source adapter** (`app/scraper/sources/<key>`): fetch → parse (HTML via `golang.org/x/net/html`) → sanity check → upsert. Adapters register in `sources.All` under their `scraper_key`.
+- **Schedule:** `DispatchScrapers` runs hourly and dispatches one `ScrapeSource` queued job per active source whose `scrape_interval_minutes` has elapsed (default 1440, popular sources 60).
+- **Normalize:** map to the `Scholarship` schema. A scraped row is created as `draft` — scraping never publishes. A change is detected by comparing the parsed values with the stored row, so no raw snapshot is kept.
+- **Protected overwrite:** a row with `verified_at` set was curated by an admin; a scrape refreshes only `last_scraped_at` and never writes its content fields.
+- **Health check:** each adapter validates its own items (at least one item, each with a name and a country). On failure the run is `failed`, `health_status = degraded`, and no writes happen. A fetch error or non-2xx sets `health_status = down`.
+- **Stale detection:** after a successful run, any of the source's rows the run did not touch gets `stale_flag = true`; the run's `meta.stale_count` reports how many.
+- **Admin override:** any scraped field stays editable through the admin API.
+- **Observability + alerting:** `scrape_runs` records status, start/finish, `duration_ms`, and fetched/created/updated/skipped counts; `GET /admin/scrape-runs` lists it. A `down` or `degraded` source inserts a `scraper` notification for every admin.
 
 ## 7. Reminder / Notification
 
