@@ -90,6 +90,15 @@ in
       default = "${appRoot}/current/scholaris";
       description = "Path to the Scholaris executable.";
     };
+
+    # Directory nginx serves the react-native-web export from. The deploy job
+    # copies `apps/mobile/dist` here (see deploy/README.md). /api/ and /up stay
+    # proxied to the API, so the web app and the API share one origin.
+    webRoot = lib.mkOption {
+      type = lib.types.str;
+      default = "${dataDir}/web";
+      description = "Directory holding the static web export.";
+    };
   };
 
   config = lib.mkIf cfg.enable {
@@ -200,12 +209,29 @@ in
         forceSSL = true;
         enableACME = true;
 
-        # Phase 0: everything is proxied to the API, including the root JSON.
-        # Phase 4 replaces "/" with the react-native-web static export.
-        locations."/" = {
+        # The API lives under /api, plus the /up health check. Everything else
+        # is the react-native-web export, served with an SPA fallback so deep
+        # links such as /scholarships/<slug> resolve to index.html.
+        locations."/api/" = {
           proxyPass = "http://127.0.0.1:${toString cfg.port}";
           proxyWebsockets = true;
           extraConfig = securityHeaders;
+        };
+        locations."/up" = {
+          proxyPass = "http://127.0.0.1:${toString cfg.port}";
+          extraConfig = securityHeaders;
+        };
+        locations."~ ^/_expo/" = {
+          root = cfg.webRoot;
+          extraConfig = securityHeaders + ''
+            add_header Cache-Control "public, max-age=31536000, immutable" always;
+          '';
+        };
+        locations."/" = {
+          root = cfg.webRoot;
+          extraConfig = securityHeaders + ''
+            try_files $uri $uri/ /index.html;
+          '';
         };
       };
     };
@@ -376,6 +402,9 @@ in
       "d ${appRoot} 0755 root root -"
       "d ${appRoot}/releases 0755 root root -"
       "d ${dataDir} 0750 scholaris scholaris -"
+      # The web export is uploaded by the deploy job; create the directory so
+      # nginx still starts before the first deploy lands.
+      "d ${cfg.webRoot} 0755 scholaris scholaris -"
     ];
 
     environment.systemPackages = [ pkgs.rsync ];
