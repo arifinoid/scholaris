@@ -124,6 +124,58 @@ func TestAdminEndpointsAreThrottledPerUser(t *testing.T) {
 	authed.GetJSON("/api/v1/admin/ping").AssertTooManyRequests()
 }
 
+func TestReportsAreThrottledPerUser(t *testing.T) {
+	client := tests.New(t)
+	client.Seed("scholarships")
+	scholarshipID := firstScholarshipID(t, client)
+	user := client.Create(factories.User)
+	authed := client.WithToken(loginToken(t, client, user.Email))
+
+	path := fmt.Sprintf("/api/v1/scholarships/%d/report", scholarshipID)
+	body := map[string]any{"field": "name", "message": "The scholarship name is misspelled."}
+
+	authed.PostJSON(path, body).AssertCreated()
+
+	// The throttle counts every request that reaches it, including the repeats
+	// the handler answers with a 409.
+	for range 29 {
+		authed.PostJSON(path, body).AssertConflict()
+	}
+
+	authed.PostJSON(path, body).
+		AssertTooManyRequests().
+		AssertHeader("X-RateLimit-Remaining", "0")
+
+	// The limit belongs to the caller, so another user is unaffected.
+	other := client.Create(factories.User)
+	client.WithToken(loginToken(t, client, other.Email)).PostJSON(path, body).AssertCreated()
+}
+
+func TestClientIPComesFromTheTrustedProxyHeader(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+	credentials := map[string]any{"email": user.Email, "password": "password"}
+
+	// The request reaches the app from loopback, which the app trusts as a
+	// proxy, so X-Forwarded-For supplies the visitor's address. Without proxy
+	// trust both addresses would collapse to loopback and share one bucket.
+	fromProxy := client.WithIP("127.0.0.1")
+
+	for range 20 {
+		fromProxy.WithHeader("X-Forwarded-For", "203.0.113.7").
+			PostJSON("/api/v1/auth/login", credentials).
+			AssertOK()
+	}
+
+	fromProxy.WithHeader("X-Forwarded-For", "203.0.113.7").
+		PostJSON("/api/v1/auth/login", credentials).
+		AssertTooManyRequests()
+
+	fromProxy.WithHeader("X-Forwarded-For", "198.51.100.9").
+		PostJSON("/api/v1/auth/login", credentials).
+		AssertOK()
+}
+
 func TestPublicReadsAreNeverThrottled(t *testing.T) {
 	client := tests.New(t)
 

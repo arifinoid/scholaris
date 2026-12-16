@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { Button, Card, Input, Screen } from '../components';
 import { ApiError } from '../api/client';
 import { loginRequest } from '../api/auth';
+import { syncPushRegistration } from '../notifications';
 import { useAuthStore } from '../store/authStore';
 import { colors } from '../theme/tokens';
 import { useDocumentMeta } from '../utils/useDocumentMeta';
@@ -35,6 +36,8 @@ export function LoginScreen() {
     try {
       const session = await loginRequest(email.trim(), password);
       await setSession(session);
+      // Register this device for the new session; failures are ignored.
+      void syncPushRegistration();
       navigation.goBack();
     } catch (err) {
       if (err instanceof ApiError && (err.status === 401 || err.status === 422)) {
@@ -69,9 +72,18 @@ export function LoginScreen() {
             value={password}
             onChangeText={setPassword}
             secureTextEntry
-            errorText={error}
             testID="login-password"
           />
+          {error ? (
+            <Text
+              style={styles.errorText}
+              testID="login-error"
+              accessibilityRole="alert"
+              accessibilityLiveRegion="polite"
+            >
+              {error}
+            </Text>
+          ) : null}
           {notice ? <Text style={styles.notice}>{notice}</Text> : null}
           <View style={styles.actionRow}>
             <Button
@@ -133,6 +145,11 @@ const styles = StyleSheet.create({
     height: 1,
     backgroundColor: colors.borderLight200,
     marginVertical: 16,
+  },
+  errorText: {
+    marginTop: 8,
+    fontSize: 13,
+    color: colors.error600,
   },
   notice: {
     marginTop: 8,

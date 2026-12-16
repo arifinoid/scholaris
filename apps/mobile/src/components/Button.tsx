@@ -2,6 +2,8 @@ import React from 'react';
 
 import { Button as GluestackButtonBase, ButtonSpinner, ButtonText } from '@gluestack-ui/themed';
 
+import { layout } from '../theme/tokens';
+
 export type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'ghost' | 'destructive';
 export type ButtonSize = 'sm' | 'md' | 'lg';
 
@@ -58,6 +60,10 @@ export function Button({
 }: ButtonProps) {
   const tokens = variantTokens[variant];
   const isDisabled = disabled || loading;
+  // The outline/ghost variants render dark text on a light background, so a
+  // white spinner would be invisible; match the spinner to the label tone.
+  const spinnerColor =
+    variant === 'outline' || variant === 'ghost' ? '$primary700' : '$backgroundLight0';
 
   return (
     <GluestackButton
@@ -67,13 +73,14 @@ export function Button({
       action={tokens.action}
       variant={tokens.variant}
       size={sizeTokens[size]}
+      minHeight={layout.minTouchTarget}
       w={block ? '100%' : undefined}
       testID={testID}
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityRole="button"
       accessibilityState={{ disabled: isDisabled, busy: loading }}
     >
-      {loading ? <ButtonSpinner color="$backgroundLight0" /> : null}
+      {loading ? <ButtonSpinner color={spinnerColor} /> : null}
       <StyledButtonText size={sizeTokens[size]}>{label}</StyledButtonText>
     </GluestackButton>
   );

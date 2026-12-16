@@ -10,6 +10,7 @@ import { logoutRequest, updateLocale, useMe, useUpdateProfile } from '../api/aut
 import type { ReminderOffsets } from '../api/types';
 import { LOCALES } from '../i18n';
 import { useLanguage } from '../i18n/LanguageProvider';
+import { unregisterDevicePushToken } from '../notifications';
 import { useAuthStore } from '../store/authStore';
 import { colors } from '../theme/tokens';
 import { useDocumentMeta } from '../utils/useDocumentMeta';
@@ -35,6 +36,7 @@ const StyledSwitch = GluestackSwitch as unknown as React.ComponentType<{
   disabled?: boolean;
   testID?: string;
   accessibilityLabel?: string;
+  _web?: Record<string, unknown>;
 }>;
 
 export function ProfileScreen() {
@@ -55,6 +57,8 @@ export function ProfileScreen() {
   const offsets = me.data?.reminder_offsets ?? DEFAULT_REMINDER_OFFSETS;
 
   const onLogout = async () => {
+    // Stop push delivery first, while the bearer token is still valid.
+    await unregisterDevicePushToken();
     try {
       // Revoke the token server-side; clear the local session either way.
       await logoutRequest(token);
@@ -154,6 +158,15 @@ export function ProfileScreen() {
                 disabled={updateProfile.isPending || me.isLoading}
                 testID="reminders-enabled-switch"
                 accessibilityLabel={t('profile.reminders_enabled')}
+                // gluestack's Switch zeroes the web focus ring; restore a
+                // visible indicator for keyboard users.
+                _web={{
+                  ':focusVisible': {
+                    outlineWidth: 2,
+                    outlineColor: '$primary700',
+                    outlineStyle: 'solid',
+                  },
+                }}
               />
             </View>
 

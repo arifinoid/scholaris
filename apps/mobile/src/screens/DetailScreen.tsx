@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { ShareIcon } from '@gluestack-ui/themed';
+import { AlertCircleIcon, ShareIcon } from '@gluestack-ui/themed';
 import { useTranslation } from 'react-i18next';
 
 import {
@@ -10,6 +10,7 @@ import {
   Card,
   DeadlineCountdown,
   EmptyState,
+  ReportIssueModal,
   Screen,
   SectionHeader,
   StatusBadge,
@@ -21,7 +22,7 @@ import { useCreateApplication } from '../api/applications';
 import type { ScholarshipStatus } from '../api/types';
 import { useLanguage } from '../i18n/LanguageProvider';
 import { useAuthStore } from '../store/authStore';
-import { colors } from '../theme/tokens';
+import { colors, layout } from '../theme/tokens';
 import { formatDate, formatRelativeDeadline } from '../utils/format';
 import { shareScholarship } from '../utils/share';
 import { useDocumentMeta } from '../utils/useDocumentMeta';
@@ -31,6 +32,11 @@ type DetailRoute = RouteProp<RootStackParamList, 'Detail'>;
 type Navigation = NativeStackNavigationProp<RootStackParamList>;
 
 const StyledShareIcon = ShareIcon as unknown as React.ComponentType<{
+  color?: string;
+  size?: number;
+}>;
+
+const StyledAlertIcon = AlertCircleIcon as unknown as React.ComponentType<{
   color?: string;
   size?: number;
 }>;
@@ -80,8 +86,11 @@ export function DetailScreen() {
 
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const createApplication = useCreateApplication();
-  const [notice, setNotice] = useState<string | undefined>(undefined);
+  const [notice, setNotice] = useState<{ text: string; tone: 'success' | 'error' } | undefined>(
+    undefined,
+  );
   const [saved, setSaved] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
 
   const isNotFound = isError && error instanceof ApiError && error.isNotFound;
 
@@ -165,14 +174,17 @@ export function DetailScreen() {
       {
         onSuccess: () => {
           setSaved(true);
-          setNotice(t('detail.saved_to_tracker'));
+          setNotice({ text: t('detail.saved_to_tracker'), tone: 'success' });
         },
         onError: (err) => {
           if (err instanceof ApiError && err.status === 409) {
-            setNotice(t('detail.already_tracking'));
+            setNotice({ text: t('detail.already_tracking'), tone: 'success' });
             return;
           }
-          setNotice(err instanceof ApiError ? err.message : t('detail.save_error'));
+          setNotice({
+            text: err instanceof ApiError ? err.message : t('detail.save_error'),
+            tone: 'error',
+          });
         },
       },
     );
@@ -196,9 +208,20 @@ export function DetailScreen() {
             testID="detail-share"
             accessibilityRole="button"
             accessibilityLabel={t('detail.share')}
+            hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
             style={styles.shareButton}
           >
             <StyledShareIcon color={colors.primary700} size={22} />
+          </Pressable>
+          <Pressable
+            onPress={() => setReportOpen(true)}
+            testID="detail-report"
+            accessibilityRole="button"
+            accessibilityLabel={t('detail.report_issue')}
+            hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
+            style={styles.shareButton}
+          >
+            <StyledAlertIcon color={colors.primary700} size={22} />
           </Pressable>
         </View>
 
@@ -224,8 +247,15 @@ export function DetailScreen() {
             testID="detail-save-tracker"
           />
           {notice ? (
-            <Text style={styles.notice} testID="detail-tracker-notice">
-              {notice}
+            <Text
+              style={[
+                styles.notice,
+                notice.tone === 'error' ? styles.noticeError : styles.noticeSuccess,
+              ]}
+              testID="detail-tracker-notice"
+              accessibilityLiveRegion="polite"
+            >
+              {notice.text}
             </Text>
           ) : null}
         </Card>
@@ -381,6 +411,14 @@ export function DetailScreen() {
           ) : null}
         </Card>
       </ScrollView>
+
+      <ReportIssueModal
+        visible={reportOpen}
+        scholarshipId={scholarship.id}
+        isAuthenticated={isAuthenticated}
+        onClose={() => setReportOpen(false)}
+        onRequireLogin={() => navigation.navigate('Login')}
+      />
     </Screen>
   );
 }
@@ -401,6 +439,10 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   shareButton: {
+    minWidth: layout.minTouchTarget,
+    minHeight: layout.minTouchTarget,
+    alignItems: 'center',
+    justifyContent: 'center',
     padding: 4,
   },
   title: {
@@ -425,8 +467,13 @@ const styles = StyleSheet.create({
   notice: {
     marginTop: 8,
     fontSize: 13,
-    color: colors.success700,
     textAlign: 'center',
+  },
+  noticeSuccess: {
+    color: colors.success700,
+  },
+  noticeError: {
+    color: colors.error600,
   },
   card: {
     marginBottom: 8,
@@ -513,7 +560,8 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
   },
   timelineDate: {
-    width: 110,
+    // Grow with the text instead of clipping relative dates at large font scales.
+    minWidth: 110,
     fontSize: 13,
     fontWeight: '600',
     color: colors.primary700,

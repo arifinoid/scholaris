@@ -11,13 +11,22 @@ export interface CardProps {
   padded?: boolean;
   style?: StyleProp<ViewStyle>;
   testID?: string;
+  /** Names the card when it is pressable; use it for state a sighted user gets from styling. */
+  accessibilityLabel?: string;
 }
 
 const GluestackCard = GluestackCardBase as unknown as React.ComponentType<
   React.PropsWithChildren<Record<string, unknown>>
 >;
 
-export function Card({ children, onPress, padded = true, style, testID }: CardProps) {
+export function Card({
+  children,
+  onPress,
+  padded = true,
+  style,
+  testID,
+  accessibilityLabel,
+}: CardProps) {
   const baseStyle: StyleProp<ViewStyle> = {
     backgroundColor: colors.backgroundLight0,
     borderRadius: 12,
@@ -39,6 +48,7 @@ export function Card({ children, onPress, padded = true, style, testID }: CardPr
       onPress={onPress}
       testID={testID}
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
       style={({ pressed }) => [baseStyle, { opacity: pressed ? 0.85 : 1 }, style]}
     >
       {children}

@@ -88,6 +88,32 @@ func NormalizeReminderOffsets(offsets []int) []int {
 	return normalized
 }
 
+// UserResource is the public representation of an account. Login, registration,
+// and the profile endpoint all return it, so a client sees one shape instead of
+// the full model with its account bookkeeping.
+type UserResource struct {
+	ID               int64    `json:"id"`
+	Name             string   `json:"name"`
+	Email            string   `json:"email"`
+	Locale           string   `json:"locale"`
+	Role             UserRole `json:"role"`
+	RemindersEnabled bool     `json:"reminders_enabled"`
+	ReminderOffsets  []int    `json:"reminder_offsets"`
+}
+
+// Resource returns the public representation of the user.
+func (u User) Resource() UserResource {
+	return UserResource{
+		ID:               u.ID,
+		Name:             u.Name,
+		Email:            u.Email,
+		Locale:           u.Locale,
+		Role:             u.Role,
+		RemindersEnabled: u.RemindersEnabled,
+		ReminderOffsets:  u.ReminderOffsetList(),
+	}
+}
+
 func CurrentUser(ctx context.Context) *User {
 	return auth.User[User](ctx)
 }

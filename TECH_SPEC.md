@@ -90,7 +90,8 @@ TimelineEvent
   id, scholarship_id, event_date, label, description, source_id
 
 User
-  id, name, email, password, remember_token, google_id, locale, role (user|admin), timestamps
+  id, name, email, password, remember_token, google_id, locale, role (user|admin),
+  reminders_enabled, reminder_offsets, timestamps
 
 PersonalAccessToken
   id, user_id, token_hash, name, abilities, last_used_at, expires_at
@@ -113,6 +114,10 @@ Reminder
 
 CorrectionReport
   id, user_id, scholarship_id, field, message, status, reviewed_by
+
+PushToken
+  id, user_id, token, platform (ios|android|web), timestamps
+  unique(user_id, token)
 ```
 
 Migrations via `database/migrations`; seed via `database/seeders`; factories in `database/factories`.
@@ -132,6 +137,8 @@ Authed (user, Bearer token):
 - `GET/PATCH /me/documents/{id}`, `POST /me/documents/{id}/upload`,
   `GET /me/documents/{id}/download`.
 - `GET /me/notifications`, `POST /me/notifications/{id}/read`.
+- `GET /me/push-tokens`, `POST /me/push-tokens` (idempotent per `(user, token)`),
+  `DELETE /me/push-tokens`.
 - `POST /scholarships/{id}/report`.
 
 Admin (role `admin`, role-gated UI inside the same app):
@@ -141,6 +148,12 @@ Admin (role `admin`, role-gated UI inside the same app):
 - `GET /admin/reports`, `PATCH /admin/reports/{id}`.
 
 **Conventions:** lists `{ data, meta }`; errors `{ message, errors }`; UTC ISO-8601 datetimes; token guard returns `401 { message }`.
+
+**One contract, two artifacts.** `apps/mobile/src/api/types.ts` is hand-maintained
+from this section. A handler DTO change must update it in the same commit: the Go
+feature tests pin the response shape (`AssertExactJSONStructure`), but nothing pins
+the client types, so an otherwise green field rename still lands as a silently
+broken screen.
 
 ## 6. Scraping Design
 
@@ -157,16 +170,57 @@ Admin (role `admin`, role-gated UI inside the same app):
 
 - Offsets configurable per user: default H-30, H-7, H-1 (plus "at deadline").
 - A scheduled job generates `reminder` rows ahead of time; the queue worker sends them and marks `sent`. Idempotent by `(application, trigger_at, channel)`.
+- Generation runs **every minute**, matching dispatch. A row is created only for
+  a trigger still in the future, so a slower cadence silently drops reminders:
+  on a daily schedule, a user who saved a scholarship an hour before its
+  deadline (after that day's run) got nothing. `commands/schedule_test.go` pins
+  both expressions.
 - **Channels:** email (Laravel mailables, queued), push (Expo Push → FCM/APNs; web push VAPID), in-app (`Notification` table).
-- Retry with backoff + `error`/`attempts`; dead-letter after N tries.
+- A push reminder row is generated only for a user who has a `PushToken`, and
+  only while `EXPO_PUSH_ENABLED=true`; the push channel falls back to an in-app
+  notification, so generating both would post the same notification twice.
+  Tokens Expo rejects (`DeviceNotRegistered`) are deleted.
+- **Generation reconciles, it does not only insert.** Each run drops pending,
+  undispatched rows whose `trigger_at` is no longer one of the user's offsets
+  from the scholarship's current deadline, so a corrected deadline or a changed
+  preference does not leave reminders firing at the old times. Rows already
+  dispatched are never retracted.
+- **Dispatch re-checks the user's choices** rather than trusting generation: a
+  reminder is only queued while `users.reminders_enabled` is true and the
+  application is not `withdrawn`. A row created before the user opted out or
+  withdrew would otherwise still be delivered.
+- Retry with backoff + `error`/`attempts`; dead-letter after 3 tries. The job
+  must declare that budget: `SendReminder.JobOptions()` returns
+  `queue.Options{Tries: 3}`. The worker abandons a job once its reserved attempt
+  count exceeds `Options.Tries`, and the zero value is 1, so a job that releases
+  itself without declaring `Tries` loses every retry after the first failure.
+  `jobs/send_reminder_test.go` pins it.
 
 ## 8. Auth & Security
 
 - `auth.Session` middleware for any server-rendered pages; passwords hashed; remember-me supported.
 - **RN clients use a stateless Bearer token guard** we implement: `personal_access_tokens` table + middleware that resolves the user from the token. Tokens revocable per user.
+- Login, registration, and `GET /me` return the **same** user resource
+  (`id, name, email, locale, role, reminders_enabled, reminder_offsets`) — the
+  account bookkeeping (`email_verified_at`, `google_id`, timestamps) stays out of
+  every client payload.
+- Scholarship detail nests `documents`, `steps`, and `timeline`, each carrying
+  its `scholarship_id`, and exposes `source_id` on the scholarship itself.
 - Google login via Laravel's social login support.
 - Roles stored on `User`; admin actions guarded by an ability/authorization check.
-- Rate limiting on auth + write endpoints; CORS allowlist for the web origin.
+- Rate limiting, counted per client: auth **20/min per IP**, failed logins
+  **5/min per email+IP** (counted on failure only), `/me` writes **120/min per
+  user**, uploads **30/min per user** on top, `/admin/*` **120/min per user**, and
+  scholarship reports **30/min per user**. Public reads stay open.
+- **Trusted proxies:** nginx connects from loopback, so `APP_TRUSTED_PROXIES`
+  defaults to `127.0.0.1,::1` and `X-Forwarded-For` is honoured only from those
+  peers. Without this every visitor collapses to `127.0.0.1` and shares one
+  rate-limit bucket.
+- CORS is an allowlist from `APP_CORS_ORIGINS` (default: the Expo web dev
+  origins). A deployed instance is same-origin, so it needs no cross-origin
+  access.
+- Bearer tokens are stored only as SHA-256 hashes. They do not expire yet; that
+  needs a client-side 401 session reset and is tracked as a follow-up.
 - Uploads: **max 10 MB**, mime `pdf|png|jpg|jpeg`; private bucket, random object keys; optional AV hook.
 - Downloads stream through `GET /me/documents/{id}/download`, so every request is ownership-checked; documents are never served from a public URL.
 - Secrets via env / NixOS secrets; never committed.

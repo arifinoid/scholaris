@@ -8,6 +8,8 @@ import {
 } from '@react-navigation/native';
 
 import { colors } from '../theme/tokens';
+import { handlePendingNotificationUrl } from './notificationNavigation';
+import { navigationRef } from './navigationRef';
 import { RootNavigator } from './RootNavigator';
 import type { RootStackParamList } from './types';
 
@@ -57,8 +59,12 @@ export const linking: LinkingOptions<RootStackParamList> = {
 export function AppNavigator() {
   return (
     <NavigationContainer
+      ref={navigationRef}
       theme={navigationTheme}
       linking={linking}
+      // A notification that cold-started the app is routed once the container
+      // is mounted.
+      onReady={handlePendingNotificationUrl}
       // Screen-level `useDocumentMeta` owns the document title on web.
       documentTitle={{ enabled: false }}
     >

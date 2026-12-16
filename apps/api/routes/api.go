@@ -22,7 +22,11 @@ func API(route *routing.Router, cfg *config.Config) {
 	route.Get("/scholarships", scholarships.Index)
 	route.Get("/scholarships/{slug}", scholarships.Show)
 	route.Post("/scholarships/{id}/report", mehttp.ReportStore).
-		Middleware(auth.Via(authhttp.BearerToken), web.MiddlewareFunc(middleware.RequireAuth))
+		Middleware(
+			auth.Via(authhttp.BearerToken),
+			web.MiddlewareFunc(middleware.RequireAuth),
+			throttle(30, "reports"),
+		)
 	route.Get("/meta/filters", meta.Filters)
 
 	authn := route.Prefix("/auth").Middleware(throttle(20, "auth"))
@@ -55,6 +59,10 @@ func API(route *routing.Router, cfg *config.Config) {
 
 	me.Get("/notifications", mehttp.NotificationIndex)
 	meWrites.Post("/notifications/{id}/read", mehttp.NotificationRead)
+
+	me.Get("/push-tokens", mehttp.PushTokenIndex)
+	meWrites.Post("/push-tokens", mehttp.PushTokenStore)
+	meWrites.Delete("/push-tokens", mehttp.PushTokenDestroy)
 
 	admin := route.Prefix("/admin").
 		Middleware(auth.Via(authhttp.BearerToken), web.MiddlewareFunc(middleware.RequireAdmin), throttle(120, "admin"))

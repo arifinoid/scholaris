@@ -10,6 +10,8 @@ export { EmptyState } from './EmptyState';
 export type { EmptyStateProps } from './EmptyState';
 export { Input } from './Input';
 export type { InputProps, InputSize } from './Input';
+export { ReportIssueModal } from './ReportIssueModal';
+export type { ReportIssueModalProps } from './ReportIssueModal';
 export { Screen } from './Screen';
 export type { ScreenProps } from './Screen';
 export { SectionHeader } from './SectionHeader';

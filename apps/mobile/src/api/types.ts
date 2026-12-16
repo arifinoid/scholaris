@@ -15,18 +15,19 @@ export type Funding = 'fully' | 'partial' | 'unknown';
 
 export type SourceHealthStatus = 'unknown' | 'healthy' | 'degraded' | 'down';
 
+/**
+ * The public Source representation. The scholarship detail and application
+ * summaries embed it; the scholarship list omits it, so `source` is absent from
+ * list rows rather than null.
+ */
 export interface Source {
   id: number;
   name: string;
   url: string;
   country: string;
   health_status: SourceHealthStatus;
+  /** Only the scholarship detail carries the scrape timestamp. */
   last_scraped_at?: string | null;
-  /** Present on list rows (full Source); omitted by the detail payload. */
-  scraper_key?: string;
-  is_active?: boolean;
-  created_at?: string;
-  updated_at?: string;
 }
 
 export interface DocumentRequirement {
@@ -240,7 +241,10 @@ export interface AuthUser {
   name: string;
   email: string;
   role: 'user' | 'admin';
-  /** Preferred UI locale returned by `GET /me`; absent on login responses. */
+  /**
+   * Preferred UI locale. Login, registration, and `GET /me` return the same
+   * resource, so a session is localized without waiting for the profile fetch.
+   */
   locale?: string;
   /** Master switch for the reminder pipeline; defaults to `true`. */
   reminders_enabled?: boolean;
@@ -292,4 +296,57 @@ export interface NotificationListParams {
   per_page?: number;
   /** Filter by read state; omit for all. */
   read?: boolean;
+}
+
+/** Push platforms the API accepts when registering an Expo push token. */
+export type PushPlatform = 'ios' | 'android' | 'web';
+
+/** An Expo push token registered to the signed-in user. */
+export interface PushToken {
+  id: number;
+  token: string;
+  platform: PushPlatform;
+  created_at: string;
+}
+
+/**
+ * Scholarship fields a correction report may target. These are the API's enum
+ * values (TECH_SPEC §4 `CorrectionReport`); the UI localizes them.
+ */
+export type CorrectionReportField =
+  | 'name'
+  | 'provider'
+  | 'country'
+  | 'level'
+  | 'funding'
+  | 'status'
+  | 'deadline_at'
+  | 'announced_at'
+  | 'duration'
+  | 'language'
+  | 'eligibility_summary'
+  | 'benefits'
+  | 'url'
+  | 'other';
+
+/** Moderation state of a correction report. */
+export type CorrectionReportStatus = 'pending' | 'approved' | 'rejected';
+
+/** A user-submitted correction report about one scholarship field. */
+export interface CorrectionReport {
+  id: number;
+  user_id: number;
+  scholarship_id: number;
+  field: CorrectionReportField;
+  message: string;
+  status: CorrectionReportStatus;
+  reviewed_by?: number | null;
+  created_at: string;
+  updated_at: string;
+}
+
+/** `POST /scholarships/{id}/report` body. */
+export interface CreateReportInput {
+  field: CorrectionReportField;
+  message: string;
 }

@@ -55,7 +55,7 @@ func Register(r *web.Request) *web.Response {
 	}
 
 	return web.Created(map[string]any{
-		"user":  user,
+		"user":  user.Resource(),
 		"token": token.PlainText,
 	})
 }

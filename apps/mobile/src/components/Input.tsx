@@ -30,6 +30,9 @@ const GluestackInput = GluestackInputBase as unknown as React.ComponentType<
   React.PropsWithChildren<Record<string, unknown>>
 >;
 const GluestackInputField = InputField as unknown as React.ComponentType<Record<string, unknown>>;
+const StyledFormControlLabel = FormControlLabel as unknown as React.ComponentType<
+  React.PropsWithChildren<{ htmlFor?: string }>
+>;
 
 /**
  * Labeled text input with helper/error states. Built on gluestack-ui
@@ -44,27 +47,36 @@ export function Input({
   onChangeText,
   size = 'md',
   testID,
+  accessibilityLabel,
   ...rest
 }: InputProps) {
   const isInvalid = Boolean(errorText);
+  // gluestack's `InputField` applies `aria-label="Input Field"` after spreading
+  // props, which erases any accessible name on web. Pass an explicit name and
+  // wire the visible label to the control with a shared id/htmlFor pair (the
+  // stock label points at `<fieldId>-input`, not the field itself).
+  const fieldId = React.useId();
+  const accessibleName = label ?? accessibilityLabel;
 
   return (
     <FormControl isInvalid={isInvalid} size={size}>
       {label ? (
-        <FormControlLabel>
+        <StyledFormControlLabel htmlFor={fieldId}>
           <FormControlLabelText>
             <Text size="sm" fontWeight="$medium" color="$textLight700">
               {label}
             </Text>
           </FormControlLabelText>
-        </FormControlLabel>
+        </StyledFormControlLabel>
       ) : null}
       <GluestackInput variant="outline" size={size} isInvalid={isInvalid}>
         <GluestackInputField
           value={value}
           onChangeText={onChangeText}
           testID={testID}
-          accessibilityLabel={label}
+          id={fieldId}
+          aria-label={accessibleName}
+          accessibilityLabel={accessibleName}
           {...rest}
         />
       </GluestackInput>

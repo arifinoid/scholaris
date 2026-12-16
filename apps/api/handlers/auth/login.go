@@ -71,7 +71,7 @@ func Login(r *web.Request) *web.Response {
 	}
 
 	return web.JSON(map[string]any{
-		"user":  user,
+		"user":  user.Resource(),
 		"token": token.PlainText,
 	})
 }
