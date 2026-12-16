@@ -177,7 +177,12 @@ broken screen.
   both expressions.
 - **Channels:** email (Laravel mailables, queued), push (Expo Push → FCM/APNs; web push VAPID), in-app (`Notification` table).
 - A push reminder row is generated only for a user who has a `PushToken`; with `EXPO_PUSH_ENABLED=false` a push reminder falls back to an in-app notification. Tokens Expo rejects (`DeviceNotRegistered`) are deleted.
-- Retry with backoff + `error`/`attempts`; dead-letter after N tries.
+- Retry with backoff + `error`/`attempts`; dead-letter after 3 tries. The job
+  must declare that budget: `SendReminder.JobOptions()` returns
+  `queue.Options{Tries: 3}`. The worker abandons a job once its reserved attempt
+  count exceeds `Options.Tries`, and the zero value is 1, so a job that releases
+  itself without declaring `Tries` loses every retry after the first failure.
+  `jobs/send_reminder_test.go` pins it.
 
 ## 8. Auth & Security
 
