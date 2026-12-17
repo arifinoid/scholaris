@@ -437,9 +437,13 @@ export interface ScrapeRunListParams {
   per_page?: number;
 }
 
-/** A correction report with the reporter and scholarship the admin API eager-loads. */
+/**
+ * A correction report with the reporter and scholarship the admin API
+ * eager-loads. The reporter is a summary: the moderation queue needs a name,
+ * never the reporter's account email.
+ */
 export interface AdminReport extends CorrectionReport {
-  user?: { id: number; name: string; email: string } | null;
+  user?: { id: number; name: string } | null;
   scholarship?: ScholarshipSummary | null;
 }
 

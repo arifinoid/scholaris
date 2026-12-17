@@ -1,6 +1,8 @@
 package admin
 
 import (
+	"time"
+
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/validation"
@@ -26,8 +28,61 @@ type reportMeta struct {
 }
 
 type reportEnvelope struct {
-	Data []models.CorrectionReport `json:"data"`
-	Meta reportMeta                `json:"meta"`
+	Data []report   `json:"data"`
+	Meta reportMeta `json:"meta"`
+}
+
+// reporter is the subset of a user the moderation queue may see. Serializing
+// the whole models.User would hand every admin the reporter's account email,
+// locale and Google id.
+type reporter struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+}
+
+// report is one correction report as the admin API renders it.
+type report struct {
+	ID            int64                   `json:"id"`
+	UserID        int64                   `json:"user_id"`
+	ScholarshipID int64                   `json:"scholarship_id"`
+	Field         string                  `json:"field"`
+	Message       string                  `json:"message"`
+	Status        models.CorrectionStatus `json:"status"`
+	ReviewedBy    *int64                  `json:"reviewed_by"`
+	CreatedAt     time.Time               `json:"created_at"`
+	UpdatedAt     time.Time               `json:"updated_at"`
+	User          *reporter               `json:"user,omitzero"`
+	Scholarship   *models.Scholarship     `json:"scholarship,omitzero"`
+}
+
+func reportItem(row models.CorrectionReport) report {
+	item := report{
+		ID:            row.ID,
+		UserID:        row.UserID,
+		ScholarshipID: row.ScholarshipID,
+		Field:         row.Field,
+		Message:       row.Message,
+		Status:        row.Status,
+		ReviewedBy:    row.ReviewedBy,
+		CreatedAt:     row.CreatedAt,
+		UpdatedAt:     row.UpdatedAt,
+		Scholarship:   row.Scholarship,
+	}
+
+	if row.User != nil {
+		item.User = &reporter{ID: row.User.ID, Name: row.User.Name}
+	}
+
+	return item
+}
+
+func reports(rows []models.CorrectionReport) []report {
+	items := make([]report, 0, len(rows))
+	for _, row := range rows {
+		items = append(items, reportItem(row))
+	}
+
+	return items
 }
 
 // ReportsIndex lists correction reports newest first, with the reporter and
@@ -60,7 +115,7 @@ func ReportsIndex(r *web.Request) *web.Response {
 	}
 
 	return web.JSON(reportEnvelope{
-		Data: items,
+		Data: reports(items),
 		Meta: reportMeta{
 			CurrentPage: paginator.CurrentPage(),
 			From:        &from,
@@ -84,7 +139,7 @@ func ReportsShow(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return web.JSON(map[string]any{"data": report})
+	return web.JSON(map[string]any{"data": reportItem(report)})
 }
 
 // UpdateReport is the moderation payload for a correction report.
@@ -128,5 +183,5 @@ func ReportsUpdate(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return web.JSON(map[string]any{"data": report})
+	return web.JSON(map[string]any{"data": reportItem(report)})
 }

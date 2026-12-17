@@ -90,6 +90,11 @@ Version 0.3 · 2026-12-16 · Phases, not dates. Each phase has exit criteria.
   screen would otherwise 404 for any run past page 1) and `GET /admin/reports/{id}`
   (already present from Phase 4). `PATCH /admin/reports/{id}` now rejects a
   second review with 422 instead of silently rewriting the reviewer and timestamp.
+- **Follow-up hardening** — shipped: partial unique indexes make "run now"
+  idempotent (one pending run per source) and the duplicate-report 409 a database
+  constraint rather than a racy handler check; the admin report payloads project a
+  reporter summary instead of the whole account; the scrape-run and report lists
+  paginate. See `docs/product/phase-5-followup-hardening.md`.
 
 **Exit:** an admin can run a scrape, review its log, and moderate reports without
 touching the API by hand.

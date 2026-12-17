@@ -67,7 +67,9 @@ func TestAdminReportShowReturnsTheReportWithItsRelations(t *testing.T) {
 		AssertJSONPath("data.scholarship.name", scholarship["name"]).
 		AssertJSONPath("data.message", "The deadline shown is one year out of date.").
 		AssertJSONPath("data.user.id", reporter.ID).
-		AssertJSONPath("data.user.email", reporter.Email)
+		AssertJSONPath("data.user.name", reporter.Name).
+		// The moderation queue shows who reported a field, not their account.
+		AssertJSONMissingPath("data.user.email")
 }
 
 func TestAdminReportUpdateRejectsAnAlreadyReviewedReport(t *testing.T) {

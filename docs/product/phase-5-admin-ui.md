@@ -208,31 +208,37 @@ Declared open at ship time, each with the file that carries it:
    `@react-native-community/datetimepicker` and platform permissions.
 2. **Server-side "apply this report"** — `PATCH /admin/reports/{id}` only marks
    state; the admin edits the scholarship by hand. `handlers/admin/reports.go`.
-3. **Admin pagination beyond page 1** — `AdminScrapeRunsScreen` and
-   `AdminReportsScreen` render page 1 only, although the API returns `meta`.
-   (`AdminScholarshipsScreen` already paginates via `useInfiniteQuery` +
-   `onEndReached`.)
-4. **`SourcesRun` is claim-then-dispatch** — it inserts the `pending` run row and
-   then dispatches the job, with no uniqueness guard, so a failed dispatch leaves
-   an orphan run and two concurrent calls each start a scrape.
-   `handlers/admin/scrape_runs.go:106`.
-5. **`ReportsShow` returns the full `User`** — `With("user", "scholarship")`
-   serializes the reporter's email and every user column to any admin.
-   `handlers/admin/reports.go:79`; project a reporter DTO.
+3. ~~**Admin pagination beyond page 1**~~ — **closed** in the follow-up hardening
+   slice: `useScrapeRuns` / `useReports` are `useInfiniteQuery` hooks and both
+   screens flatten `data.pages` + wire `onEndReached`. See
+   `docs/product/phase-5-followup-hardening.md`.
+4. ~~**`SourcesRun` is claim-then-dispatch**~~ — **partially closed**: a partial
+   unique index on `scrape_runs (source_id) where status = 'pending'` plus an
+   adopt-on-violation branch makes "run now" idempotent, so two concurrent calls
+   no longer start two scrapes. Residue: a failed `queue.Dispatch` still leaves a
+   pending row, which `scraper.adoptRun` reclaims on the next trigger
+   (`handlers/admin/scrape_runs.go`).
+5. ~~**`ReportsShow` returns the full `User`**~~ — **closed**: `ReportsIndex`,
+   `ReportsShow` and `ReportsUpdate` all project a reporter summary (`id`, `name`)
+   and `AdminReport.user` no longer carries `email`. The detail screen renders the
+   name only (`handlers/admin/reports.go`).
 6. **Dead `CorrectionReport.Reviewer`** — the relation is declared and serialized
    but never eager-loaded or populated. `models/correction_report.go:28`.
 7. **Timeline `source_id` is not editable** — `AdminTimelineSection` exposes
    label/date/description only; a timeline event cannot be attributed to a
    different source.
-8. **Polling has no cap or backoff** — `AdminScrapeRunsScreen` re-queries on a
-   fixed interval while a run is `pending`/`running`.
+8. **Polling has no cap or backoff** — `useScrapeRuns` / `useScrapeRun`
+   (`src/api/admin.ts`) re-query on a fixed 10s interval while a run is
+   `pending`/`running`.
 9. **Web push (VAPID)** — open from Phase 4.
 10. **Analytics / crash reporting (Sentry)** — not started.
 11. **Worker-level reminder harness** — open from Phase 4.
 12. **`apps/api/.env.example` missing 4 vars** — blocked on an edit grant for that
     path (ADR 0006).
-13. **Duplicate-pending report constraint is app-level only** — the 409 is
-    enforced in the handler, not by a partial unique index.
+13. ~~**Duplicate-pending report constraint is app-level only**~~ — **closed**: a
+    partial unique index on `correction_reports (user_id, scholarship_id, field)
+    where status = 'pending'` backs the handler's 409, so two concurrent reports
+    can no longer both insert.
 14. **`WithoutOverlapping` TTL left at the framework default** — the three
     scheduled jobs (`commands/schedule.go`) do not state a lock lifetime.
 15. **Maestro E2E** — component tests cover the screens; no on-device flow test.

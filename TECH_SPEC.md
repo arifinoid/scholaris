@@ -145,7 +145,9 @@ Admin (role `admin`, role-gated UI inside the same app):
 - CRUD `/admin/scholarships`, `/admin/documents`, `/admin/steps`, `/admin/timeline`, `/admin/sources`.
 - `POST /admin/scholarships/{id}/verify`, `PATCH /admin/scholarships/{id}/stale`.
 - `GET /admin/scrape-runs`, `GET /admin/scrape-runs/{id}`, `POST /admin/sources/{id}/run`.
-- `GET /admin/reports`, `GET /admin/reports/{id}`, `PATCH /admin/reports/{id}`.
+- `GET /admin/reports`, `GET /admin/reports/{id}`, `PATCH /admin/reports/{id}`. Every
+  admin report payload projects the reporter as `{ id, name }`; an admin never receives
+  the reporter's account fields (email, locale, Google id).
 
 **Conventions:** lists `{ data, meta }`; errors `{ message, errors }`; UTC ISO-8601 datetimes; token guard returns `401 { message }`.
 
@@ -164,6 +166,10 @@ broken screen.
 - **Health check:** each adapter validates its own items (at least one item, each with a name and a country). On failure the run is `failed`, `health_status = degraded`, and no writes happen. A fetch error or non-2xx sets `health_status = down`.
 - **Stale detection:** after a successful run, any of the source's rows the run did not touch gets `stale_flag = true`; the run's `meta.stale_count` reports how many.
 - **Admin override:** any scraped field stays editable through the admin API.
+- **One pending run per source:** a partial unique index on
+  `scrape_runs (source_id) where status = 'pending'` makes
+  `POST /admin/sources/{id}/run` idempotent — a concurrent trigger adopts the run that
+  is already waiting instead of queueing a second scrape for the same source.
 - **Observability + alerting:** `scrape_runs` records status, start/finish, `duration_ms`, and fetched/created/updated/skipped counts; `GET /admin/scrape-runs` lists it. A `down` or `degraded` source inserts a `scraper` notification for every admin.
 
 ## 7. Reminder / Notification
