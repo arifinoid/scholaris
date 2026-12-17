@@ -8,6 +8,10 @@ import { ApplicationDetailScreen } from '../screens/ApplicationDetailScreen';
 import { DetailScreen } from '../screens/DetailScreen';
 import { LoginScreen } from '../screens/LoginScreen';
 import { AdminHomeScreen } from '../screens/admin/AdminHomeScreen';
+import { AdminSourcesScreen } from '../screens/admin/AdminSourcesScreen';
+import { AdminSourceEditScreen } from '../screens/admin/AdminSourceEditScreen';
+import { AdminScrapeRunsScreen } from '../screens/admin/AdminScrapeRunsScreen';
+import { AdminScrapeRunDetailScreen } from '../screens/admin/AdminScrapeRunDetailScreen';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
@@ -16,6 +20,26 @@ export function RootNavigator() {
     <Stack.Navigator screenOptions={{ headerShown: false }}>
       <Stack.Screen name="Main" component={MainTabs} />
       <Stack.Screen name="Admin" component={AdminHomeScreen} options={{ headerShown: true }} />
+      <Stack.Screen
+        name="AdminSources"
+        component={AdminSourcesScreen}
+        options={{ headerShown: true }}
+      />
+      <Stack.Screen
+        name="AdminSourceEdit"
+        component={AdminSourceEditScreen}
+        options={{ headerShown: true }}
+      />
+      <Stack.Screen
+        name="AdminScrapeRuns"
+        component={AdminScrapeRunsScreen}
+        options={{ headerShown: true }}
+      />
+      <Stack.Screen
+        name="AdminScrapeRunDetail"
+        component={AdminScrapeRunDetailScreen}
+        options={{ headerShown: true }}
+      />
       <Stack.Screen name="Detail" component={DetailScreen} options={{ headerShown: true }} />
       <Stack.Screen
         name="ApplicationDetail"

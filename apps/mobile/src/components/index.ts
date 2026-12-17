@@ -1,3 +1,5 @@
+export { AdminDeleteButton } from './AdminDeleteButton';
+export type { AdminDeleteButtonProps } from './AdminDeleteButton';
 export { AdminGate } from './AdminGate';
 export type { AdminGateProps } from './AdminGate';
 export { AdminListRow } from './AdminListRow';
