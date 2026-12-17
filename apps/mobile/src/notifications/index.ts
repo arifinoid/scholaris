@@ -10,6 +10,7 @@ import {
   readStoredPushToken,
   writeStoredPushToken,
 } from '../storage/pushTokenStorage';
+import { registerWebPush, showWebNotification, unregisterWebPush } from './webPush';
 
 function currentPlatform(): PushPlatform {
   if (Platform.OS === 'ios') return 'ios';
@@ -18,13 +19,13 @@ function currentPlatform(): PushPlatform {
 }
 
 /**
- * Push notification bootstrap (Expo Push on native; web push is added in
- * Phase 4). Safe to call on every startup: permissions are requested only when
- * not already granted, and failures never block the app.
+ * Push notification bootstrap. Native uses Expo Push; web subscribes through
+ * the service worker (VAPID). Safe to call on every startup: permissions are
+ * requested only when not already granted, and failures never block the app.
  */
 export async function initNotifications(): Promise<void> {
   if (Platform.OS === 'web') {
-    // Web push (VAPID) lands in Phase 4; skip the native module for now.
+    await syncPushRegistration();
     return;
   }
 
@@ -71,15 +72,19 @@ export async function initNotifications(): Promise<void> {
 }
 
 /**
- * Registers the device's Expo push token with the API when a user is signed in.
- * The last registered token is persisted so an unchanged token is not re-sent
- * on every startup; a different signed-in user always re-registers.
+ * Registers the device's push token with the API when a user is signed in:
+ * Expo Push on native, a VAPID browser subscription on web. The last
+ * registered token is persisted so an unchanged token is not re-sent on every
+ * startup; a different signed-in user always re-registers.
  */
 export async function syncPushRegistration(): Promise<void> {
-  if (Platform.OS === 'web') return;
-
   const { isAuthenticated, user } = useAuthStore.getState();
   if (!isAuthenticated || !user) return;
+
+  if (Platform.OS === 'web') {
+    await registerWebPush();
+    return;
+  }
 
   try {
     const { data: token } = await Notifications.getExpoPushTokenAsync();
@@ -101,7 +106,10 @@ export async function syncPushRegistration(): Promise<void> {
  * ignored so signing out always completes and the local token is still cleared.
  */
 export async function unregisterDevicePushToken(): Promise<void> {
-  if (Platform.OS === 'web') return;
+  if (Platform.OS === 'web') {
+    await unregisterWebPush();
+    return;
+  }
 
   const stored = await readStoredPushToken();
   if (!stored) return;
@@ -117,7 +125,10 @@ export async function unregisterDevicePushToken(): Promise<void> {
 
 /** Local test notification used by the reminder settings screen. */
 export async function sendTestNotification(title: string, body: string): Promise<void> {
-  if (Platform.OS === 'web') return;
+  if (Platform.OS === 'web') {
+    await showWebNotification(title, body);
+    return;
+  }
   await Notifications.scheduleNotificationAsync({
     content: { title, body },
     trigger: null,

@@ -59,10 +59,13 @@ Version 0.3 · 2026-12-16 · Phases, not dates. Each phase has exit criteria.
   `document.title`/OG tags, `/scholarships/:slug` deep links, native share action.
 - **Correction reports + moderation API** — shipped: `POST /scholarships/{id}/report`
   and `/admin/reports`; the mobile report form follows in this phase.
-- **Push notifications (Expo → FCM/APNs)** — shipped end to end: `/me/push-tokens`,
-  Expo delivery, a push reminder channel generated only for users with a token,
-  and mobile registration on login/app start (removed on logout) with
-  notification-tap routing. Web push (VAPID) stays a follow-up.
+- **Push notifications (Expo → FCM/APNs; web push VAPID)** — shipped end to end:
+  `/me/push-tokens`, Expo delivery for `ios`/`android`, a push reminder channel
+  generated only for users with a token, and mobile registration on login/app
+  start (removed on logout) with notification-tap routing. Web push shipped as
+  the carry-over slice: `push_tokens.token` widened to `text`, a browser
+  subscription stored verbatim and routed away from Expo (ADR 0008), VAPID
+  delivery, `GET /meta/push`, and the service worker + subscription client.
 - Basic analytics, crash reporting (Sentry) — not started.
 - **Rate limiting** on auth + write endpoints — shipped: 20/min auth per IP, 5/min
   failed logins per email+IP, 120/min writes per user, 30/min uploads, 30/min

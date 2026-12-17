@@ -312,6 +312,16 @@ export interface PushToken {
 }
 
 /**
+ * `GET /meta/push` — web push availability. `public_key` is the VAPID
+ * application server key the browser subscribes with; it is empty when the
+ * channel is disabled.
+ */
+export interface WebPushConfig {
+  enabled: boolean;
+  public_key: string;
+}
+
+/**
  * Scholarship fields a correction report may target. These are the API's enum
  * values (TECH_SPEC §4 `CorrectionReport`); the UI localizes them.
  */

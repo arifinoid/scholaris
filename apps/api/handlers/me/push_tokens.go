@@ -1,9 +1,12 @@
 package me
 
 import (
+	"encoding/json"
+	"errors"
 	"net/http"
 	"time"
 
+	"github.com/SherClockHolmes/webpush-go"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/validation"
@@ -13,7 +16,13 @@ import (
 	"app/models"
 )
 
-// StorePushToken is the registration payload for an Expo push token.
+// maxPushTokenLength bounds a stored token. A web push token is a browser
+// PushSubscription serialised as JSON, which runs past 255 characters, so the
+// Expo-sized 500 is raised to 2000.
+const maxPushTokenLength = 2000
+
+// StorePushToken is the registration payload for an Expo device token or a web
+// push subscription.
 type StorePushToken struct {
 	Token    string              `json:"token"`
 	Platform models.PushPlatform `json:"platform"`
@@ -21,7 +30,7 @@ type StorePushToken struct {
 
 func (f *StorePushToken) Rules() validation.Rules {
 	return validation.For(f,
-		rule.Field(&f.Token, rule.Required, rule.Min(10), rule.Max(500)),
+		rule.Field(&f.Token, rule.Required, rule.Min(10), rule.Max(maxPushTokenLength)),
 		rule.Field(&f.Platform, rule.Required, rule.In(
 			models.PlatformIOS,
 			models.PlatformAndroid,
@@ -36,7 +45,7 @@ type DestroyPushToken struct {
 }
 
 func (f *DestroyPushToken) Rules() validation.Rules {
-	return validation.For(f, rule.Field(&f.Token, rule.Required, rule.Min(10), rule.Max(500)))
+	return validation.For(f, rule.Field(&f.Token, rule.Required, rule.Min(10), rule.Max(maxPushTokenLength)))
 }
 
 // pushTokenResource is the public representation of a stored push token.
@@ -47,14 +56,24 @@ type pushTokenResource struct {
 	CreatedAt time.Time           `json:"created_at"`
 }
 
-// PushTokenStore registers an Expo push token for the signed-in user. Registering
-// the same token again is idempotent and only refreshes its platform.
+// PushTokenStore registers an Expo device token or a web push subscription for
+// the signed-in user. Registering the same token again is idempotent and only
+// refreshes its platform.
 func PushTokenStore(r *web.Request) *web.Response {
 	user := current(r)
 
 	form, err := r.Validate[StorePushToken]()
 	if err != nil {
 		return web.Fail(err)
+	}
+
+	// A web token is stored verbatim as the subscription JSON that webpush.Subscription
+	// unmarshals. Rejecting anything else here keeps a malformed row from failing
+	// later at send time.
+	if form.Platform == models.PlatformWeb {
+		if err := validateWebSubscription(form.Token); err != nil {
+			return web.Invalid("token", "A web push token must be a subscription with endpoint, keys.p256dh and keys.auth.")
+		}
 	}
 
 	// An Expo token identifies one installation, so it belongs to one account.
@@ -131,4 +150,19 @@ func serializePushToken(token *models.PushToken) pushTokenResource {
 		Platform:  token.Platform,
 		CreatedAt: token.CreatedAt,
 	}
+}
+
+// validateWebSubscription reports whether token is a push subscription with the
+// endpoint and keys web push needs.
+func validateWebSubscription(token string) error {
+	var subscription webpush.Subscription
+	if err := json.Unmarshal([]byte(token), &subscription); err != nil {
+		return err
+	}
+
+	if subscription.Endpoint == "" || subscription.Keys.P256dh == "" || subscription.Keys.Auth == "" {
+		return errors.New("the subscription is missing endpoint, keys.p256dh or keys.auth")
+	}
+
+	return nil
 }

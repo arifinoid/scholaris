@@ -230,7 +230,10 @@ Declared open at ship time, each with the file that carries it:
 8. **Polling has no cap or backoff** — `useScrapeRuns` / `useScrapeRun`
    (`src/api/admin.ts`) re-query on a fixed 10s interval while a run is
    `pending`/`running`.
-9. **Web push (VAPID)** — open from Phase 4.
+9. ~~**Web push (VAPID)**~~ — **closed**: `push_tokens.token` widened to `text`,
+   a browser subscription stored verbatim and routed away from Expo (ADR 0008),
+   VAPID delivery, `GET /meta/push`, and the service worker + subscription
+   client. Plan and evidence: `docs/product/phase-4-web-push.md`.
 10. **Analytics / crash reporting (Sentry)** — not started.
 11. **Worker-level reminder harness** — open from Phase 4.
 12. **`apps/api/.env.example` missing 4 vars** — blocked on an edit grant for that

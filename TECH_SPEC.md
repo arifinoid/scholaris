@@ -116,7 +116,8 @@ CorrectionReport
   id, user_id, scholarship_id, field, message, status, reviewed_by
 
 PushToken
-  id, user_id, token, platform (ios|android|web), timestamps
+  id, user_id, token (text; an Expo device token, or a web PushSubscription
+  serialised as JSON for platform=web), platform (ios|android|web), timestamps
   unique(user_id, token)
 ```
 
@@ -128,6 +129,9 @@ Public:
 - `GET /scholarships` — filters `country`, `level`, `status`, `q`, `sort=deadline`, pagination.
 - `GET /scholarships/{slug}` — detail incl. documents, steps, timeline, source.
 - `GET /meta/filters` — distinct countries/levels/providers.
+- `GET /meta/push` — `{data: {enabled, public_key}}`; the VAPID public key the
+  browser subscribes with, or `{enabled: false, public_key: ""}` when web push is
+  off. Public, because the key is not a secret.
 - `POST /auth/register`, `POST /auth/login`, `POST /auth/logout`.
 - `GET /auth/google`, `GET /auth/google/callback`.
 
@@ -181,11 +185,25 @@ broken screen.
   on a daily schedule, a user who saved a scholarship an hour before its
   deadline (after that day's run) got nothing. `commands/schedule_test.go` pins
   both expressions.
-- **Channels:** email (Laravel mailables, queued), push (Expo Push → FCM/APNs; web push VAPID), in-app (`Notification` table).
+- **Channels:** email (Laravel mailables, queued), push (Expo Push → FCM/APNs for
+  `ios`/`android`; web push VAPID for `web`), in-app (`Notification` table).
 - A push reminder row is generated only for a user who has a `PushToken`, and
-  only while `EXPO_PUSH_ENABLED=true`; the push channel falls back to an in-app
-  notification, so generating both would post the same notification twice.
-  Tokens Expo rejects (`DeviceNotRegistered`) are deleted.
+  only while a push channel is enabled (`EXPO_PUSH_ENABLED` or web push); the
+  push channel falls back to an in-app notification, so generating both would
+  post the same notification twice. Tokens Expo rejects
+  (`DeviceNotRegistered`) are deleted.
+- **Push delivery is routed by platform.** `ios`/`android` tokens go to Expo;
+  `web` tokens — a browser `PushSubscription` stored verbatim as JSON — go to
+  web push. The split is a correctness requirement, not an optimisation: Expo
+  rejects a web subscription and the Expo path deletes rejected tokens, so
+  sending every token to Expo would destroy every web subscription on the first
+  reminder. A web subscription the push service reports as gone (`404`/`410`)
+  is deleted the same way.
+- **Web push config:** `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` (base64url, from
+  `webpush.GenerateVAPIDKeys()`) and `VAPID_SUBJECT` (a `mailto:` or `https:`
+  contact). `WEB_PUSH_ENABLED` defaults to true, and the channel is enabled only
+  when it is true **and** both keys are present; a half-configured setup disables
+  the channel and logs instead of failing reminders.
 - **Generation reconciles, it does not only insert.** Each run drops pending,
   undispatched rows whose `trigger_at` is no longer one of the user's offsets
   from the scholarship's current deadline, so a corrected deadline or a changed

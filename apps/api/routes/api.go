@@ -28,6 +28,7 @@ func API(route *routing.Router, cfg *config.Config) {
 			throttle(30, "reports"),
 		)
 	route.Get("/meta/filters", meta.Filters)
+	route.Get("/meta/push", meta.Push)
 
 	authn := route.Prefix("/auth").Middleware(throttle(20, "auth"))
 	authn.Post("/register", authhttp.Register)

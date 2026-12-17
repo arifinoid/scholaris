@@ -22,7 +22,7 @@ var reminderChannels = []models.ReminderChannel{
 }
 
 // channelsFor extends reminderChannels with push for a user who has a device.
-// Push is left out entirely when push delivery is disabled, because the push
+// Push is left out entirely when no push channel is enabled, because the push
 // channel falls back to an in-app notification and would otherwise post the
 // same notification twice.
 func channelsFor(userID int64, devices map[int64]bool, pushEnabled bool) []models.ReminderChannel {
@@ -73,6 +73,8 @@ func (GenerateReminders) Handle(ctx context.Context) error {
 	}
 
 	now := date.Now(ctx)
+	svc := services.From(ctx)
+	pushEnabled := svc.ExpoPushEnabled || svc.WebPushEnabled
 
 	for _, application := range applications {
 		user, ok := enabled[application.UserID]
@@ -90,7 +92,7 @@ func (GenerateReminders) Handle(ctx context.Context) error {
 			return err
 		}
 
-		channels := channelsFor(application.UserID, devices, services.From(ctx).ExpoPushEnabled)
+		channels := channelsFor(application.UserID, devices, pushEnabled)
 		for _, trigger := range triggers {
 			if trigger.Before(now) {
 				continue

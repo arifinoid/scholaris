@@ -11,7 +11,8 @@ const (
 	PlatformWeb     PushPlatform = "web"
 )
 
-// PushToken is an Expo push token registered by a signed-in user.
+// PushToken is a push destination registered by a signed-in user: an Expo device
+// token for ios/android, or a web push subscription serialised as JSON for web.
 type PushToken struct {
 	ID        int64        `json:"id"`
 	UserID    int64        `json:"user_id"`
