@@ -71,6 +71,36 @@ function run(overrides: Partial<ScrapeRun> = {}): ScrapeRun {
   };
 }
 
+/**
+ * Serves one page per `page` query parameter, so a test can assert that reaching
+ * the end of the log actually asks for the next page.
+ */
+function mockPagedRuns(pages: ScrapeRun[][]) {
+  const total = pages.reduce((sum, page) => sum + page.length, 0);
+  return jest.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+    const url = String(input);
+    if (url.includes('/admin/sources')) {
+      return jsonResponse({ data: [source(1, 'Stipendium Hungaricum')] });
+    }
+    if (url.includes('/admin/scrape-runs')) {
+      const page = Number(new URL(url, 'http://localhost').searchParams.get('page') ?? 1);
+      const items = pages[page - 1] ?? [];
+      return jsonResponse({
+        data: items,
+        meta: {
+          current_page: page,
+          from: items.length ? 1 : null,
+          to: items.length,
+          per_page: 50,
+          last_page: pages.length,
+          total,
+        },
+      });
+    }
+    throw new Error(`unexpected fetch: ${url}`);
+  });
+}
+
 /** Routes the two list queries: `/admin/sources` and `/admin/scrape-runs`. */
 function mockList(
   items: ScrapeRun[],
@@ -160,6 +190,20 @@ describe('AdminScrapeRunsScreen', () => {
     const { getByTestId } = await renderApp(<AdminScrapeRunsScreen />);
 
     await waitFor(() => expect(getByTestId('runs-empty')).toBeTruthy());
+  });
+
+  it('fetches the next page when the end of the log is reached', async () => {
+    const fetchMock = mockPagedRuns([[run({ id: 7 })], [run({ id: 8, status: 'failed' })]]);
+
+    const { getByTestId, queryByTestId } = await renderApp(<AdminScrapeRunsScreen />);
+
+    await waitFor(() => expect(getByTestId('run-7')).toBeTruthy());
+    expect(queryByTestId('run-8')).toBeNull();
+
+    fireEvent(getByTestId('runs-list'), 'onEndReached');
+
+    await waitFor(() => expect(getByTestId('run-8')).toBeTruthy());
+    expect(fetchMock.mock.calls.some(([url]) => String(url).includes('page=2'))).toBe(true);
   });
 });
 

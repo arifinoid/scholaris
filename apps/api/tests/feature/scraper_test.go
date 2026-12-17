@@ -89,6 +89,60 @@ func TestAdminSourceRunReturns404ForAnUnknownSource(t *testing.T) {
 	client.PostJSON("/api/v1/admin/sources/999999/run", map[string]any{}).AssertNotFound()
 }
 
+// A source can only have one pending run, so a second "run now" must adopt the
+// run that is already waiting instead of queueing a second scrape for the same
+// source.
+func TestAdminSourceRunAdoptsAnExistingPendingRun(t *testing.T) {
+	client := tests.New(t)
+	admin := client.Create(factories.User, func(u *models.User) { u.Role = models.RoleAdmin })
+	client = client.WithToken(loginToken(t, client, admin.Email))
+
+	// An unregistered adapter key keeps the triggered job away from the network.
+	source := createScraperSource(t, client, "no-such-adapter")
+	existing := createScrapeRun(t, client, source.ID, models.ScrapePending, 0)
+
+	path := "/api/v1/admin/sources/" + strconv.FormatInt(source.ID, 10) + "/run"
+	triggered := client.PostJSON(path, map[string]any{}).
+		AssertAccepted().
+		JSON[scraperRunEnvelope]()
+
+	if triggered.Data.ID != existing.ID {
+		t.Fatalf("run id = %d, want the pending run %d adopted", triggered.Data.ID, existing.ID)
+	}
+
+	count, err := model.Query[models.ScrapeRun]().WhereEq("source_id", source.ID).Count(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if count != 1 {
+		t.Fatalf("scrape runs for the source = %d, want 1", count)
+	}
+}
+
+// The uniqueness that makes the adopt above safe is a database constraint, not
+// just the handler: a direct insert of a second pending run must be rejected,
+// while a finished run must not block the next one.
+func TestOnlyOnePendingScrapeRunPerSourceCanBeStored(t *testing.T) {
+	client := tests.New(t)
+	source := createScraperSource(t, client, "pending-run-constraint")
+	first := createScrapeRun(t, client, source.ID, models.ScrapePending, 0)
+
+	duplicate := models.ScrapeRun{SourceID: source.ID, Status: models.ScrapePending}
+	if err := model.Create(client.Context(), &duplicate); !db.IsUniqueViolation(err) {
+		t.Fatalf("second pending run: err = %v, want a unique violation", err)
+	}
+
+	// Only a pending run occupies the index, so a finished one leaves room.
+	if err := model.Update(client.Context(), &first, db.Values{"status": models.ScrapeSuccess}); err != nil {
+		t.Fatal(err)
+	}
+
+	next := models.ScrapeRun{SourceID: source.ID, Status: models.ScrapePending}
+	if err := model.Create(client.Context(), &next); err != nil {
+		t.Fatalf("a finished run must not block a new pending run: %v", err)
+	}
+}
+
 // TestScrapingEndToEndThroughTheAdminApi stubs the source page, triggers a run
 // over HTTP, and checks the rows, run, source health, and admin listing.
 func TestScrapingEndToEndThroughTheAdminApi(t *testing.T) {

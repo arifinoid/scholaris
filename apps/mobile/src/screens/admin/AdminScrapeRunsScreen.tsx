@@ -57,7 +57,16 @@ function AdminScrapeRunsBody() {
   const [sourceID, setSourceID] = useState<number | 'all'>('all');
 
   const sources = useAdminSources();
-  const runs = useScrapeRuns({
+  const {
+    data,
+    isLoading,
+    isError,
+    isFetching,
+    isFetchingNextPage,
+    hasNextPage,
+    fetchNextPage,
+    refetch,
+  } = useScrapeRuns({
     ...(status !== 'all' ? { status } : {}),
     ...(sourceID !== 'all' ? { source_id: sourceID } : {}),
     per_page: PAGE_SIZE,
@@ -69,7 +78,13 @@ function AdminScrapeRunsBody() {
     return (id: number) => map.get(id) ?? t('admin.runs.unknown_source');
   }, [sources.data, t]);
 
-  const items = runs.data?.data ?? [];
+  const items = useMemo(() => data?.pages.flatMap((page) => page.data) ?? [], [data]);
+
+  const loadMore = () => {
+    if (hasNextPage && !isFetchingNextPage) {
+      void fetchNextPage();
+    }
+  };
 
   const runSubtitle = (run: ScrapeRun): string => {
     const started = run.started_at
@@ -150,14 +165,17 @@ function AdminScrapeRunsBody() {
         data={items}
         keyExtractor={(item) => String(item.id)}
         contentContainerStyle={styles.listContent}
-        refreshing={runs.isFetching && !runs.isLoading}
+        testID="runs-list"
+        refreshing={isFetching && !isLoading}
         onRefresh={() => {
-          void runs.refetch();
+          void refetch();
         }}
+        onEndReached={loadMore}
+        onEndReachedThreshold={0.5}
         ListEmptyComponent={
-          runs.isLoading ? (
+          isLoading ? (
             <EmptyState title={t('common.loading')} testID="runs-loading" />
-          ) : runs.isError ? (
+          ) : isError ? (
             <View>
               <EmptyState
                 title={t('common.error')}
@@ -169,7 +187,7 @@ function AdminScrapeRunsBody() {
                   label={t('common.retry')}
                   variant="outline"
                   onPress={() => {
-                    void runs.refetch();
+                    void refetch();
                   }}
                   testID="runs-retry"
                 />

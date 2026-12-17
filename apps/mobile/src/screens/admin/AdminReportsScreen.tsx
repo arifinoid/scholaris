@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { FlatList, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -51,12 +51,27 @@ function AdminReportsBody() {
   // archive picks another status explicitly.
   const [status, setStatus] = useState<StatusFilter>('pending');
 
-  const reports = useReports({
+  const {
+    data,
+    isLoading,
+    isError,
+    isFetching,
+    isFetchingNextPage,
+    hasNextPage,
+    fetchNextPage,
+    refetch,
+  } = useReports({
     ...(status !== 'all' ? { status } : {}),
     per_page: PAGE_SIZE,
   });
 
-  const items = reports.data?.data ?? [];
+  const items = useMemo(() => data?.pages.flatMap((page) => page.data) ?? [], [data]);
+
+  const loadMore = () => {
+    if (hasNextPage && !isFetchingNextPage) {
+      void fetchNextPage();
+    }
+  };
 
   return (
     <Screen>
@@ -94,14 +109,17 @@ function AdminReportsBody() {
         data={items}
         keyExtractor={(item) => String(item.id)}
         contentContainerStyle={styles.listContent}
-        refreshing={reports.isFetching && !reports.isLoading}
+        testID="reports-list"
+        refreshing={isFetching && !isLoading}
         onRefresh={() => {
-          void reports.refetch();
+          void refetch();
         }}
+        onEndReached={loadMore}
+        onEndReachedThreshold={0.5}
         ListEmptyComponent={
-          reports.isLoading ? (
+          isLoading ? (
             <EmptyState title={t('common.loading')} testID="reports-loading" />
-          ) : reports.isError ? (
+          ) : isError ? (
             <View>
               <EmptyState
                 title={t('common.error')}
@@ -113,7 +131,7 @@ function AdminReportsBody() {
                   label={t('common.retry')}
                   variant="outline"
                   onPress={() => {
-                    void reports.refetch();
+                    void refetch();
                   }}
                   testID="reports-retry"
                 />

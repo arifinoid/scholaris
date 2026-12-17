@@ -21,4 +21,6 @@ var All = []db.Migration{
 	{Name: "0001_01_01_000022_add_reminder_preferences_to_users_table", Run: addReminderPreferencesToUsersTable},
 	{Name: "0001_01_01_000023_create_scrape_runs_table", Run: createScrapeRunsTable},
 	{Name: "0001_01_01_000024_create_push_tokens_table", Run: createPushTokensTable},
+	{Name: "0001_01_01_000025_add_pending_scrape_run_constraint", Run: addPendingScrapeRunConstraint},
+	{Name: "0001_01_01_000026_add_pending_report_constraint", Run: addPendingReportConstraint},
 }

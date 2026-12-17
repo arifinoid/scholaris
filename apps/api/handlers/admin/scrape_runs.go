@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"time"
 
+	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/pagination"
 	"go.laravel.com/queue"
@@ -102,7 +103,9 @@ func ScrapeRunsShow(r *web.Request) *web.Response {
 	return web.JSON(map[string]any{"data": scrapeRunItem(run)})
 }
 
-// SourcesRun queues a scrape for one source and returns the pending run.
+// SourcesRun queues a scrape for one source and returns the pending run. A
+// source holds at most one pending run, so a second call adopts the run that is
+// already waiting instead of queueing a duplicate scrape.
 func SourcesRun(r *web.Request) *web.Response {
 	source, err := model.FromRoute[models.Source](r, "id")
 	if err != nil {
@@ -111,7 +114,20 @@ func SourcesRun(r *web.Request) *web.Response {
 
 	run := models.ScrapeRun{SourceID: source.ID, Status: models.ScrapePending}
 	if err := model.Create(r, &run); err != nil {
-		return web.Fail(err)
+		if !db.IsUniqueViolation(err) {
+			return web.Fail(err)
+		}
+
+		adopted, findErr := model.Query[models.ScrapeRun]().
+			WhereEq("source_id", source.ID).
+			WhereEq("status", models.ScrapePending).
+			OrderByDesc("id").
+			First(r)
+		if findErr != nil {
+			return web.Fail(findErr)
+		}
+
+		return web.JSON(map[string]any{"data": scrapeRunItem(adopted)}).WithStatus(http.StatusAccepted)
 	}
 
 	if _, err := queue.Dispatch(r, jobs.ScrapeSource{SourceID: source.ID}); err != nil {

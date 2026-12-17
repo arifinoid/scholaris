@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 
+	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
@@ -81,6 +82,11 @@ func ReportStore(r *web.Request) *web.Response {
 		Status:        models.CorrectionPending,
 	}
 	if err := model.Create(r, &report); err != nil {
+		// Two concurrent reports can both pass the pending check above; the
+		// partial unique index is what actually decides.
+		if db.IsUniqueViolation(err) {
+			return web.Abortf(http.StatusConflict, "You already have a pending report for this field.")
+		}
 		return web.Fail(err)
 	}
 

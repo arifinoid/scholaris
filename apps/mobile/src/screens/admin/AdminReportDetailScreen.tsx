@@ -101,7 +101,6 @@ function AdminReportDetailBody() {
                   name: data.user?.name ?? t('admin.reports.unknown_user'),
                 })}
               </Text>
-              {data.user?.email ? <Text style={styles.meta}>{data.user.email}</Text> : null}
               <Text style={styles.meta}>
                 {formatDate(data.created_at, locale, {
                   day: 'numeric',

@@ -382,17 +382,22 @@ export function useAdminSources(): UseQueryResult<AdminSource[], Error> {
 }
 
 /**
- * Scrape run log. While any run on the page is still `pending` or `running` the
+ * Scrape run log. While any run on any page is still `pending` or `running` the
  * query polls, so an admin who just triggered a scrape sees it finish without
  * pulling to refresh.
  */
 export function useScrapeRuns(params: ScrapeRunListParams = {}) {
-  return useQuery({
+  return useInfiniteQuery({
     queryKey: adminKeys.scrapeRuns(params),
-    queryFn: () => fetchScrapeRuns(params),
+    queryFn: ({ pageParam }) => fetchScrapeRuns({ ...params, page: pageParam }),
+    initialPageParam: 1,
+    getNextPageParam: (lastPage) =>
+      lastPage.meta.current_page < lastPage.meta.last_page
+        ? lastPage.meta.current_page + 1
+        : undefined,
     refetchInterval: (query) => {
-      const active = query.state.data?.data.some(
-        (run) => run.status === 'pending' || run.status === 'running',
+      const active = query.state.data?.pages.some((page) =>
+        page.data.some((run) => run.status === 'pending' || run.status === 'running'),
       );
       return active ? 10_000 : false;
     },
@@ -411,10 +416,16 @@ export function useScrapeRun(id: number | undefined): UseQueryResult<ScrapeRun, 
   });
 }
 
+/** Infinite-scroll correction report queue for the admin console. */
 export function useReports(params: ReportListParams = {}) {
-  return useQuery({
+  return useInfiniteQuery({
     queryKey: adminKeys.reports(params),
-    queryFn: () => fetchReports(params),
+    queryFn: ({ pageParam }) => fetchReports({ ...params, page: pageParam }),
+    initialPageParam: 1,
+    getNextPageParam: (lastPage) =>
+      lastPage.meta.current_page < lastPage.meta.last_page
+        ? lastPage.meta.current_page + 1
+        : undefined,
   });
 }
 

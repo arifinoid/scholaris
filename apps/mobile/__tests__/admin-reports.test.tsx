@@ -39,7 +39,7 @@ function report(overrides: Partial<AdminReport> = {}): AdminReport {
     reviewed_by: null,
     created_at: '2026-12-17T08:00:00Z',
     updated_at: '2026-12-17T08:00:00Z',
-    user: { id: 3, name: 'Rina', email: 'rina@example.com' },
+    user: { id: 3, name: 'Rina' },
     scholarship: {
       id: 7,
       slug: 'test-scheme',
@@ -93,6 +93,35 @@ function paginated(items: AdminReport[]) {
       total: items.length,
     },
   };
+}
+
+/**
+ * Serves one page per `page` query parameter, so a test can assert that reaching
+ * the end of the queue actually asks for the next page.
+ */
+function mockPagedReports(pages: AdminReport[][]) {
+  const total = pages.reduce((sum, page) => sum + page.length, 0);
+  return jest.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+    const url = String(input);
+    if (url.includes('/admin/scholarships/')) return jsonResponse({ data: scholarship() });
+    if (/\/admin\/reports\/\d+/.test(url)) return jsonResponse({ data: report() });
+    if (url.includes('/admin/reports')) {
+      const page = Number(new URL(url, 'http://localhost').searchParams.get('page') ?? 1);
+      const items = pages[page - 1] ?? [];
+      return jsonResponse({
+        data: items,
+        meta: {
+          current_page: page,
+          from: items.length ? 1 : null,
+          to: items.length,
+          per_page: 50,
+          last_page: pages.length,
+          total,
+        },
+      });
+    }
+    throw new Error(`unexpected fetch: ${url}`);
+  });
 }
 
 /** Routes `/admin/reports`, `/admin/reports/{id}` and `/admin/scholarships/{id}`. */
@@ -168,6 +197,23 @@ describe('AdminReportsScreen', () => {
     const { getByTestId } = await renderApp(<AdminReportsScreen />);
 
     await waitFor(() => expect(getByTestId('reports-empty')).toBeTruthy());
+  });
+
+  it('fetches the next page when the end of the queue is reached', async () => {
+    const fetchMock = mockPagedReports([
+      [report({ id: 12 })],
+      [report({ id: 13, field: 'url', message: 'The link is broken.' })],
+    ]);
+
+    const { getByTestId, queryByTestId } = await renderApp(<AdminReportsScreen />);
+
+    await waitFor(() => expect(getByTestId('report-12')).toBeTruthy());
+    expect(queryByTestId('report-13')).toBeNull();
+
+    fireEvent(getByTestId('reports-list'), 'onEndReached');
+
+    await waitFor(() => expect(getByTestId('report-13')).toBeTruthy());
+    expect(fetchMock.mock.calls.some(([url]) => String(url).includes('page=2'))).toBe(true);
   });
 });
 
@@ -262,6 +308,19 @@ describe('AdminReportDetailScreen', () => {
         ([, init]) => (init as RequestInit | undefined)?.method === 'PATCH',
       ),
     ).toBe(false);
+  });
+
+  it("renders the reporter's name but never their account email", async () => {
+    // The admin API projects only `id` and `name`. The email is forced back in
+    // here so the test still fails if the screen ever renders it again.
+    const detail = report();
+    detail.user = { id: 3, name: 'Rina', email: 'rina@example.com' } as AdminReport['user'];
+    mockReports([], detail);
+
+    const { getByText, queryByText } = await renderApp(<AdminReportDetailScreen />);
+
+    await waitFor(() => expect(getByText('Dilaporkan oleh Rina')).toBeTruthy());
+    expect(queryByText('rina@example.com')).toBeNull();
   });
 
   it('hides the actions once the report is reviewed', async () => {

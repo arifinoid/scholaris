@@ -120,6 +120,60 @@ func TestADuplicatePendingReportIsRejected(t *testing.T) {
 	}
 }
 
+// The pending check is a database constraint, so a duplicate is rejected even
+// when two requests pass the handler's pre-check at the same time.
+func TestOnlyOnePendingReportPerUserScholarshipAndFieldCanBeStored(t *testing.T) {
+	client := tests.New(t)
+	client.Seed("scholarships")
+	scholarshipID := firstScholarshipID(t, client)
+	reporter := client.Create(factories.User)
+
+	createCorrectionReport(t, client, reporter, scholarshipID, "name", "The name is misspelled.")
+
+	duplicate := models.CorrectionReport{
+		UserID:        reporter.ID,
+		ScholarshipID: scholarshipID,
+		Field:         "name",
+		Message:       "The same problem, reported twice.",
+		Status:        models.CorrectionPending,
+	}
+	if err := model.Create(client.Context(), &duplicate); !db.IsUniqueViolation(err) {
+		t.Fatalf("duplicate pending report: err = %v, want a unique violation", err)
+	}
+
+	other := duplicate
+	other.Field = "provider"
+	if err := model.Create(client.Context(), &other); err != nil {
+		t.Fatalf("a different field must still be reportable: %v", err)
+	}
+}
+
+// The moderation queue shows who reported a field, not their account. The
+// reporter's email, locale and Google id must never reach an admin client.
+func TestAdminReportPayloadsDoNotExposeTheReportersAccount(t *testing.T) {
+	client := tests.New(t)
+	client.Seed("scholarships")
+	scholarshipID := firstScholarshipID(t, client)
+	reporter := client.Create(factories.User, func(user *models.User) {
+		user.Name = "Rina"
+		user.Email = "rina@example.com"
+	})
+	admin := client.Create(factories.User, func(user *models.User) { user.Role = models.RoleAdmin })
+	report := createCorrectionReport(t, client, reporter, scholarshipID, "name", "The name is misspelled.")
+
+	client = client.WithToken(loginToken(t, client, admin.Email))
+
+	client.GetJSON("/api/v1/admin/reports").
+		AssertOK().
+		AssertJSONPath("data.0.user.name", "Rina").
+		AssertJSONMissingPath("data.0.user.email")
+
+	client.GetJSON(fmt.Sprintf("/api/v1/admin/reports/%d", report.ID)).
+		AssertOK().
+		AssertJSONPath("data.user.name", "Rina").
+		AssertJSONMissingPath("data.user.email")
+}
+
 func TestAdminReportRoutesRequireAnAdminToken(t *testing.T) {
 	client := tests.New(t)
 
