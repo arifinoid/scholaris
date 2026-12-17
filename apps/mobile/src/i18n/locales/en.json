@@ -225,5 +225,28 @@
     "error_required": "Email and password are required.",
     "error_invalid": "Incorrect email or password.",
     "google_unavailable": "Google sign-in is not available yet."
+  },
+  "admin": {
+    "title": "Admin console",
+    "subtitle": "Curate the catalog, run scrapes, and review reports.",
+    "profile_hint": "Manage scholarships, sources, scrape runs, and correction reports.",
+    "open_console": "Open admin console",
+    "gate": {
+      "sign_in_title": "Sign in required",
+      "sign_in_hint": "Sign in with an admin account to open the console.",
+      "sign_in": "Sign in",
+      "forbidden_title": "Admin access only",
+      "forbidden_hint": "This area is restricted to administrators. Contact an admin if you need access."
+    },
+    "nav": {
+      "scholarships": "Scholarships",
+      "scholarships_hint": "Create, edit, verify, and flag listings.",
+      "sources": "Sources",
+      "sources_hint": "Manage scrapers and run them on demand.",
+      "scrape_runs": "Scrape runs",
+      "scrape_runs_hint": "Review what each scrape fetched and changed.",
+      "reports": "Correction reports",
+      "reports_hint": "Approve or reject reader corrections."
+    }
   }
 }

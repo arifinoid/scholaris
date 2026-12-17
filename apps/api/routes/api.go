@@ -99,6 +99,7 @@ func API(route *routing.Router, cfg *config.Config) {
 	admin.Post("/sources/{id}/run", adminhttp.SourcesRun)
 
 	admin.Get("/scrape-runs", adminhttp.ScrapeRunsIndex)
+	admin.Get("/scrape-runs/{id}", adminhttp.ScrapeRunsShow)
 
 	admin.Get("/reports", adminhttp.ReportsIndex)
 	admin.Patch("/reports/{id}", adminhttp.ReportsUpdate)

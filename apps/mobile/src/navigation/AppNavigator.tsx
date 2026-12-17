@@ -48,6 +48,7 @@ export const linking: LinkingOptions<RootStackParamList> = {
       Detail: 'scholarships/:slug',
       ApplicationDetail: 'applications/:id',
       Login: 'login',
+      Admin: 'admin',
     },
   },
 };

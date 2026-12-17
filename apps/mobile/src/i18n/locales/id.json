@@ -225,5 +225,28 @@
     "error_required": "Email dan kata sandi wajib diisi.",
     "error_invalid": "Email atau kata sandi salah.",
     "google_unavailable": "Masuk dengan Google belum tersedia."
+  },
+  "admin": {
+    "title": "Konsol admin",
+    "subtitle": "Kelola katalog, jalankan scrape, dan tinjau laporan.",
+    "profile_hint": "Kelola beasiswa, sumber, jalur scrape, dan laporan koreksi.",
+    "open_console": "Buka konsol admin",
+    "gate": {
+      "sign_in_title": "Wajib masuk",
+      "sign_in_hint": "Masuk dengan akun admin untuk membuka konsol.",
+      "sign_in": "Masuk",
+      "forbidden_title": "Khusus admin",
+      "forbidden_hint": "Area ini hanya untuk administrator. Hubungi admin jika Anda membutuhkannya."
+    },
+    "nav": {
+      "scholarships": "Beasiswa",
+      "scholarships_hint": "Buat, ubah, verifikasi, dan tandai catatan.",
+      "sources": "Sumber",
+      "sources_hint": "Kelola scraper dan jalankan kapan saja.",
+      "scrape_runs": "Jalur scrape",
+      "scrape_runs_hint": "Tinjau apa yang diambil dan diubah setiap scrape.",
+      "reports": "Laporan koreksi",
+      "reports_hint": "Setujui atau tolak koreksi pembaca."
+    }
   }
 }

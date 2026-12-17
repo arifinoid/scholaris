@@ -7,6 +7,7 @@ import { MainTabs } from './MainTabs';
 import { ApplicationDetailScreen } from '../screens/ApplicationDetailScreen';
 import { DetailScreen } from '../screens/DetailScreen';
 import { LoginScreen } from '../screens/LoginScreen';
+import { AdminHomeScreen } from '../screens/admin/AdminHomeScreen';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
@@ -14,6 +15,7 @@ export function RootNavigator() {
   return (
     <Stack.Navigator screenOptions={{ headerShown: false }}>
       <Stack.Screen name="Main" component={MainTabs} />
+      <Stack.Screen name="Admin" component={AdminHomeScreen} options={{ headerShown: true }} />
       <Stack.Screen name="Detail" component={DetailScreen} options={{ headerShown: true }} />
       <Stack.Screen
         name="ApplicationDetail"

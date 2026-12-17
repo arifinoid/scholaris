@@ -1,3 +1,7 @@
+export { AdminGate } from './AdminGate';
+export type { AdminGateProps } from './AdminGate';
+export { AdminListRow } from './AdminListRow';
+export type { AdminListRowProps } from './AdminListRow';
 export { Button } from './Button';
 export type { ButtonProps, ButtonSize, ButtonVariant } from './Button';
 export { Card } from './Card';
