@@ -47,7 +47,7 @@ func TestUsersCanRegisterListAndUnregisterTheirOwnPushTokens(t *testing.T) {
 	client.AssertDatabaseCount("push_tokens", 1)
 
 	client.WithToken(userToken).PostJSON("/api/v1/me/push-tokens", map[string]any{
-		"token":    "expo-token-67890",
+		"token":    webSubscription(t, "https://push.example.com/sub/web"),
 		"platform": "web",
 	}).AssertCreated()
 
@@ -121,7 +121,7 @@ func TestPushTokenRegistrationValidatesThePayload(t *testing.T) {
 	}).AssertStatus(http.StatusUnprocessableEntity)
 
 	client.PostJSON("/api/v1/me/push-tokens", map[string]any{
-		"token":    strings.Repeat("x", 501),
+		"token":    strings.Repeat("x", 2001),
 		"platform": "ios",
 	}).AssertStatus(http.StatusUnprocessableEntity)
 
@@ -141,5 +141,56 @@ func TestPushTokenRegistrationValidatesThePayload(t *testing.T) {
 	client.DeleteJSON("/api/v1/me/push-tokens", map[string]any{}).
 		AssertStatus(http.StatusUnprocessableEntity)
 
+	client.AssertDatabaseEmpty("push_tokens")
+}
+
+func TestWebPushTokenMustBeASubscription(t *testing.T) {
+	client := tests.New(t)
+
+	user := client.Create(factories.User)
+	client = client.WithToken(loginToken(t, client, user.Email))
+
+	// Not JSON at all.
+	client.PostJSON("/api/v1/me/push-tokens", map[string]any{
+		"token":    "not-a-subscription",
+		"platform": "web",
+	}).AssertStatus(http.StatusUnprocessableEntity)
+
+	// Missing the push keys.
+	client.PostJSON("/api/v1/me/push-tokens", map[string]any{
+		"token":    `{"endpoint":"https://push.example.com/sub/missing-keys"}`,
+		"platform": "web",
+	}).AssertStatus(http.StatusUnprocessableEntity)
+
+	// Missing the endpoint.
+	client.PostJSON("/api/v1/me/push-tokens", map[string]any{
+		"token":    `{"keys":{"p256dh":"abc","auth":"def"}}`,
+		"platform": "web",
+	}).AssertStatus(http.StatusUnprocessableEntity)
+
+	client.AssertDatabaseEmpty("push_tokens")
+}
+
+func TestWebPushTokenLongerThan255CharactersIsStoredWhole(t *testing.T) {
+	client := tests.New(t)
+
+	user := client.Create(factories.User)
+	client = client.WithToken(loginToken(t, client, user.Email))
+
+	endpoint := "https://push.example.com/" + strings.Repeat("a", 300)
+	token := webSubscription(t, endpoint)
+
+	client.PostJSON("/api/v1/me/push-tokens", map[string]any{
+		"token":    token,
+		"platform": "web",
+	}).AssertCreated().
+		AssertJSONPath("data.token", token).
+		AssertJSONPath("data.platform", "web")
+
+	client.AssertDatabaseHas("push_tokens", map[string]any{"token": token})
+
+	// The widened limit also applies to unregistration, so a browser can drop a
+	// subscription the push service no longer accepts.
+	client.DeleteJSON("/api/v1/me/push-tokens", map[string]any{"token": token}).AssertNoContent()
 	client.AssertDatabaseEmpty("push_tokens")
 }

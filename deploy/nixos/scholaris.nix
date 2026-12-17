@@ -203,6 +203,7 @@ in
         EXPO_PUSH_ENABLED=${lib.boolToString cfg.pushEnabled}
         VAPID_PUBLIC_KEY=${config.sops.placeholder."scholaris/vapid_public_key"}
         VAPID_PRIVATE_KEY=${config.sops.placeholder."scholaris/vapid_private_key"}
+        VAPID_SUBJECT=${config.sops.placeholder."scholaris/vapid_subject"}
       '';
     };
 
@@ -234,6 +235,15 @@ in
           root = cfg.webRoot;
           extraConfig = securityHeaders + ''
             add_header Cache-Control "public, max-age=31536000, immutable" always;
+          '';
+        };
+        # Exact match so the SPA fallback can never shadow the worker, and
+        # no-cache so a deploy is never hidden behind a stale cached worker.
+        locations."= /service-worker.js" = {
+          root = cfg.webRoot;
+          extraConfig = securityHeaders + ''
+            add_header Service-Worker-Allowed "/" always;
+            add_header Cache-Control "no-cache" always;
           '';
         };
         locations."/" = {

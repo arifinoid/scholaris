@@ -82,10 +82,21 @@ sops) to override.
 
 ### Push
 
-Reminders are delivered through Expo Push, which needs no credential, so it is
-on by default. `services.scholaris.pushEnabled = false;` renders
-`EXPO_PUSH_ENABLED=false`, and push reminders fall back to in-app notifications
-instead. Device tokens are stored per user and deleted when Expo rejects them.
+Reminders are delivered through Expo Push for `ios`/`android`, which needs no
+credential, so it is on by default.
+`services.scholaris.pushEnabled = false;` renders `EXPO_PUSH_ENABLED=false`, and
+push reminders fall back to in-app notifications instead. Device tokens are
+stored per user and deleted when Expo rejects them.
+
+Browsers use web push (VAPID) instead. It is enabled when `WEB_PUSH_ENABLED` is
+true (the default) **and** both `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` are
+set; `VAPID_SUBJECT` is the `mailto:` or `https:` contact RFC 8292 requires. The
+keys come from `webpush.GenerateVAPIDKeys()` (base64url). A browser subscription
+is stored as JSON and routed away from Expo, because Expo rejects it and the
+Expo path deletes rejections. `GET /api/v1/meta/push` publishes the public key so
+the client can subscribe; when the channel is off it reports `enabled: false`.
+nginx serves `/service-worker.js` with `Service-Worker-Allowed: /` and
+`Cache-Control: no-cache`. See ADR 0008.
 
 Postgres listens on localhost only. The module's `pg_hba.conf` uses loopback-only
 `trust` so no password hash has to be generated at eval time; the `scholaris`
@@ -125,7 +136,8 @@ Secrets live in NixOS secrets (sops-nix), never in git. The module reads:
   `scholaris/s3_secret_key`, `scholaris/resend_api_key`,
   `scholaris/google_client_id`, `scholaris/google_client_secret`,
   `scholaris/service_token`, `scholaris/vapid_public_key`,
-  `scholaris/vapid_private_key` — rendered into `/etc/scholaris.env`.
+  `scholaris/vapid_private_key`, `scholaris/vapid_subject` — rendered into
+  `/etc/scholaris.env`.
   `s3_access_key` / `s3_secret_key` hold whichever bucket the configured
   `storageProvider` uses: the MinIO credentials or the Cloudflare R2 API token.
 - `scholaris-minio-root` — a sops secret containing `MINIO_ROOT_USER` /

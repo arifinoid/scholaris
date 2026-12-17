@@ -1,5 +1,7 @@
 import React from 'react';
+import { Platform } from 'react-native';
 import { fireEvent, waitFor } from '@testing-library/react-native';
+import * as Notifications from 'expo-notifications';
 
 import {
   fetchNotifications,
@@ -7,6 +9,7 @@ import {
   notificationKeys,
 } from '../src/api/notifications';
 import type { AppNotification } from '../src/api/types';
+import { initNotifications } from '../src/notifications';
 import { NotificationCenterScreen } from '../src/screens/NotificationCenterScreen';
 import { renderApp } from '../src/test-utils/renderApp';
 import { useAuthStore } from '../src/store/authStore';
@@ -206,5 +209,31 @@ describe('NotificationCenterScreen', () => {
 
     await waitFor(() => expect(getByTestId('notification-5')).toBeTruthy());
     expect(queryByTestId('notification-unread-5')).toBeNull();
+  });
+});
+
+describe('initNotifications on web', () => {
+  const originalOS = Platform.OS;
+
+  afterEach(() => {
+    Object.defineProperty(Platform, 'OS', { value: originalOS, configurable: true });
+    jest.restoreAllMocks();
+    useAuthStore.setState({ user: null, token: null, isAuthenticated: false });
+  });
+
+  it('does not touch expo-notifications', async () => {
+    Object.defineProperty(Platform, 'OS', { value: 'web', configurable: true });
+    useAuthStore.setState({ user: null, token: null, isAuthenticated: false });
+    const fetchMock = jest.spyOn(globalThis, 'fetch');
+
+    await initNotifications();
+
+    expect(Notifications.getPermissionsAsync).not.toHaveBeenCalled();
+    expect(Notifications.requestPermissionsAsync).not.toHaveBeenCalled();
+    expect(Notifications.setNotificationHandler).not.toHaveBeenCalled();
+    expect(Notifications.getExpoPushTokenAsync).not.toHaveBeenCalled();
+    expect(Notifications.addNotificationResponseReceivedListener).not.toHaveBeenCalled();
+    expect(Notifications.getLastNotificationResponse).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

@@ -109,10 +109,13 @@ func deliverReminder(ctx context.Context, reminder *models.Reminder, application
 	case models.ChannelInApp:
 		return createInAppNotification(ctx, user, title, body)
 	case models.ChannelPush:
-		// When push is disabled (local development, tests, or a missing Expo
-		// configuration) fall back to an in-app notification so the reminder is
-		// not silently lost.
-		if !services.From(ctx).ExpoPushEnabled {
+		// When no push channel is available (local development, tests, or a
+		// missing configuration) fall back to an in-app notification so the
+		// reminder is not silently lost. Web push counts as a channel: a user
+		// whose only token is a browser subscription must still be reached when
+		// Expo is disabled.
+		svc := services.From(ctx)
+		if !svc.ExpoPushEnabled && !svc.WebPushEnabled {
 			return createInAppNotification(ctx, user, title, body)
 		}
 
