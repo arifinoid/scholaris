@@ -15,15 +15,18 @@ export type RootStackParamList = {
   /** Admin console. Every admin screen renders `AdminGate` first. */
   Admin: undefined;
   AdminScholarships: undefined;
-  /** `id` omitted means "create a new scholarship". */
-  AdminScholarshipEdit: { id?: number };
+  /**
+   * `id` omitted means "create a new scholarship". A deep link delivers it as a
+   * string; screens normalise it with `routeId`.
+   */
+  AdminScholarshipEdit: { id?: number | string };
   AdminSources: undefined;
   /** `id` omitted means "create a new source". */
-  AdminSourceEdit: { id?: number };
+  AdminSourceEdit: { id?: number | string };
   AdminScrapeRuns: undefined;
-  AdminScrapeRunDetail: { id: number };
+  AdminScrapeRunDetail: { id: number | string };
   AdminReports: undefined;
-  AdminReportDetail: { id: number };
+  AdminReportDetail: { id: number | string };
 };
 
 export type TabName = keyof MainTabParamList;

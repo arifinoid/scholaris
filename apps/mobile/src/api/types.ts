@@ -79,6 +79,8 @@ export interface Scholarship {
   url: string | null;
   source_id?: number | null;
   stale_flag: boolean;
+  /** Set by `POST /admin/scholarships/{id}/verify`; null until then. */
+  verified_at?: string | null;
   created_at: string;
   updated_at: string;
   source?: Source | null;

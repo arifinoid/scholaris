@@ -114,6 +114,12 @@ func ReportsUpdate(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	// Reviewing is a one-shot transition; a second call would silently rewrite
+	// who reviewed the report and when.
+	if report.Status != models.CorrectionPending {
+		return web.Invalid("status", "This report has already been reviewed.")
+	}
+
 	admin := models.CurrentUser(r)
 	if err := model.Update(r, &report, db.Values{
 		"status":      models.CorrectionStatus(form.Status),

@@ -10,8 +10,6 @@ export interface AdminDeleteButtonProps {
   disabled?: boolean;
   /** testID of the arm button; the confirm/cancel pair derives its own ids. */
   testID?: string;
-  /** Hide the two-step prompt and destroy in one tap. Off by default. */
-  immediate?: boolean;
 }
 
 /**
@@ -27,24 +25,20 @@ export function AdminDeleteButton({
   loading = false,
   disabled = false,
   testID,
-  immediate = false,
 }: AdminDeleteButtonProps) {
   const { t } = useTranslation();
   const [armed, setArmed] = React.useState(false);
+  const wasLoading = React.useRef(loading);
 
-  if (immediate) {
-    return (
-      <Button
-        label={t('admin.form.delete')}
-        variant="destructive"
-        size="sm"
-        loading={loading}
-        disabled={disabled}
-        onPress={onConfirm}
-        testID={testID}
-      />
-    );
-  }
+  // Collapse the confirmation once the request settles. The row stays mounted
+  // while the list refetches, and a still-armed Confirm could fire a second
+  // delete in that window.
+  React.useEffect(() => {
+    if (wasLoading.current && !loading) {
+      setArmed(false);
+    }
+    wasLoading.current = loading;
+  }, [loading]);
 
   if (!armed) {
     return (
@@ -52,7 +46,7 @@ export function AdminDeleteButton({
         label={t('admin.form.delete')}
         variant="outline"
         size="sm"
-        disabled={disabled}
+        disabled={disabled || loading}
         onPress={() => setArmed(true)}
         testID={testID}
       />

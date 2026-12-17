@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useLayoutEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -28,6 +28,15 @@ export function AdminGate({ children }: AdminGateProps) {
   const navigation = useNavigation<Navigation>();
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const role = useAuthStore((state) => state.user?.role);
+  const blocked = !isAuthenticated || role !== 'admin';
+
+  // The screen body sets its own header title, but it never mounts for a blocked
+  // visitor, so the header would fall back to the raw route name.
+  useLayoutEffect(() => {
+    if (blocked) {
+      navigation.setOptions({ title: t('admin.title') });
+    }
+  }, [blocked, navigation, t]);
 
   if (!isAuthenticated) {
     return (

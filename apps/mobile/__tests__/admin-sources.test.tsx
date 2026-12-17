@@ -2,20 +2,24 @@ import React from 'react';
 import { fireEvent, waitFor } from '@testing-library/react-native';
 
 import { AdminSourcesScreen } from '../src/screens/admin/AdminSourcesScreen';
+import { AdminSourceEditScreen } from '../src/screens/admin/AdminSourceEditScreen';
 import { renderApp } from '../src/test-utils/renderApp';
 import { useAuthStore } from '../src/store/authStore';
 import type { AdminSource } from '../src/api/types';
 
 const mockNavigate = jest.fn();
+const mockGoBack = jest.fn();
+const mockRoute = jest.fn();
 
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
   useNavigation: () => ({
     navigate: mockNavigate,
-    goBack: jest.fn(),
+    goBack: mockGoBack,
     replace: jest.fn(),
     setOptions: jest.fn(),
   }),
+  useRoute: () => mockRoute(),
 }));
 
 function jsonResponse(body: unknown, status = 200): Response {
@@ -51,6 +55,8 @@ function mockSources(items: AdminSource[]) {
 describe('AdminSourcesScreen', () => {
   beforeEach(() => {
     mockNavigate.mockClear();
+    mockGoBack.mockClear();
+    mockRoute.mockReturnValue({ params: {}, key: 'AdminSources' });
     useAuthStore.setState({
       user: { id: 1, name: 'Admin', email: 'admin@example.com', role: 'admin' },
       token: 'secret-token',
@@ -180,5 +186,82 @@ describe('AdminSourcesScreen', () => {
     const { getByTestId } = await renderApp(<AdminSourcesScreen />);
 
     await waitFor(() => expect(getByTestId('sources-empty')).toBeTruthy());
+  });
+});
+
+describe('AdminSourceEditScreen', () => {
+  beforeEach(() => {
+    mockGoBack.mockClear();
+    useAuthStore.setState({
+      user: { id: 1, name: 'Admin', email: 'admin@example.com', role: 'admin' },
+      token: 'secret-token',
+      isAuthenticated: true,
+    });
+  });
+
+  afterEach(() => {
+    useAuthStore.setState({ user: null, token: null, isAuthenticated: false });
+    jest.restoreAllMocks();
+  });
+
+  it('seeds and saves an edit from a deep link, which hands over a string id', async () => {
+    mockRoute.mockReturnValue({ params: { id: '1' }, key: 'AdminSourceEdit' });
+    const fetchMock = jest.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      const init = input as RequestInit;
+      const method = init?.method ?? 'GET';
+      if (method === 'PUT' && url.includes('/admin/sources/1')) {
+        return jsonResponse({ data: source({ scrape_interval_minutes: 60 }) });
+      }
+      return jsonResponse({ data: [source()] });
+    });
+
+    const { getByTestId, getByDisplayValue } = await renderApp(<AdminSourceEditScreen />);
+
+    await waitFor(() => expect(getByDisplayValue('Stipendium Hungaricum')).toBeTruthy());
+    fireEvent.changeText(getByTestId('source-interval'), '60');
+    // The save handler reads the interval from the last committed render.
+    await waitFor(() => expect(getByDisplayValue('60')).toBeTruthy());
+    fireEvent.press(getByTestId('source-save'));
+
+    await waitFor(() => expect(mockGoBack).toHaveBeenCalled());
+    const update = fetchMock.mock.calls.find(
+      ([url, init]) =>
+        String(url).endsWith('/api/v1/admin/sources/1') &&
+        (init as RequestInit | undefined)?.method === 'PUT',
+    );
+    expect(update).toBeTruthy();
+    expect(JSON.parse(String((update![1] as RequestInit).body)).scrape_interval_minutes).toBe(60);
+  });
+
+  it('explains when the deep-linked source does not exist', async () => {
+    mockRoute.mockReturnValue({ params: { id: 99 }, key: 'AdminSourceEdit' });
+    mockSources([source()]);
+
+    const { getByTestId } = await renderApp(<AdminSourceEditScreen />);
+
+    await waitFor(() => expect(getByTestId('source-edit-not-found')).toBeTruthy());
+  });
+
+  it('retries a failed source load', async () => {
+    mockRoute.mockReturnValue({ params: { id: 1 }, key: 'AdminSourceEdit' });
+    let fail = true;
+    let calls = 0;
+    jest.spyOn(globalThis, 'fetch').mockImplementation(async () => {
+      calls += 1;
+      if (fail) {
+        return jsonResponse({ message: 'Server Error' }, 500);
+      }
+      return jsonResponse({ data: [source()] });
+    });
+
+    const { getByTestId, getByDisplayValue } = await renderApp(<AdminSourceEditScreen />);
+
+    await waitFor(() => expect(getByTestId('source-edit-error')).toBeTruthy());
+    fail = false;
+    fireEvent.press(getByTestId('source-edit-retry'));
+
+    await waitFor(() => expect(getByDisplayValue('Stipendium Hungaricum')).toBeTruthy());
+    expect(calls).toBeGreaterThan(1);
   });
 });

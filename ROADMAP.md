@@ -81,6 +81,15 @@ Version 0.3 · 2026-12-16 · Phases, not dates. Each phase has exit criteria.
   log, verify/stale actions, correction report moderation.
 - Deferred deliberately so phases 1–4 stay API-first and the mobile app is never
   blocked on an admin surface.
+- **Admin console** — shipped: `AdminGate` + 9 screens and 3 nested section
+  editors in the root stack (home, scholarships list/edit, documents/steps/
+  timeline, sources list/edit, scrape-run log + detail, reports queue + detail),
+  deep-linked and reachable from a role-gated card on the profile screen. See
+  `docs/product/phase-5-admin-ui.md` and ADR 0007.
+- **Two read endpoints** — shipped: `GET /admin/scrape-runs/{id}` (new; the detail
+  screen would otherwise 404 for any run past page 1) and `GET /admin/reports/{id}`
+  (already present from Phase 4). `PATCH /admin/reports/{id}` now rejects a
+  second review with 422 instead of silently rewriting the reviewer and timestamp.
 
 **Exit:** an admin can run a scrape, review its log, and moderate reports without
 touching the API by hand.

@@ -12,12 +12,13 @@ import (
 
 // StoreSource is the create payload for a source.
 type StoreSource struct {
-	Name         string `json:"name"`
-	URL          string `json:"url"`
-	Country      string `json:"country"`
-	ScraperKey   string `json:"scraper_key"`
-	HealthStatus string `json:"health_status"`
-	IsActive     *bool  `json:"is_active"`
+	Name                  string                    `json:"name"`
+	URL                   string                    `json:"url"`
+	Country               string                    `json:"country"`
+	ScraperKey            string                    `json:"scraper_key"`
+	HealthStatus          string                    `json:"health_status"`
+	IsActive              *bool                     `json:"is_active"`
+	ScrapeIntervalMinutes validation.Sometimes[int] `json:"scrape_interval_minutes"`
 }
 
 func (f *StoreSource) Rules() validation.Rules {
@@ -27,18 +28,21 @@ func (f *StoreSource) Rules() validation.Rules {
 		rule.Field(&f.Country, rule.Required, rule.Max(255)),
 		rule.Field(&f.ScraperKey, rule.Required, rule.Max(255), model.Unique[models.Source]()),
 		rule.Field(&f.HealthStatus, rule.In("unknown", "healthy", "degraded", "down")),
+		// Omitted falls back to the column default of 1440 minutes.
+		rule.Field(&f.ScrapeIntervalMinutes, rule.Min(1)),
 	)
 }
 
 // UpdateSource is the update payload; omitted fields keep their value.
 type UpdateSource struct {
-	ID           int64                        `json:"-"`
-	Name         validation.Sometimes[string] `json:"name"`
-	URL          validation.Sometimes[string] `json:"url"`
-	Country      validation.Sometimes[string] `json:"country"`
-	ScraperKey   validation.Sometimes[string] `json:"scraper_key"`
-	HealthStatus validation.Sometimes[string] `json:"health_status"`
-	IsActive     validation.Sometimes[bool]   `json:"is_active"`
+	ID                    int64                        `json:"-"`
+	Name                  validation.Sometimes[string] `json:"name"`
+	URL                   validation.Sometimes[string] `json:"url"`
+	Country               validation.Sometimes[string] `json:"country"`
+	ScraperKey            validation.Sometimes[string] `json:"scraper_key"`
+	HealthStatus          validation.Sometimes[string] `json:"health_status"`
+	IsActive              validation.Sometimes[bool]   `json:"is_active"`
+	ScrapeIntervalMinutes validation.Sometimes[int]    `json:"scrape_interval_minutes"`
 }
 
 func (f *UpdateSource) Rules() validation.Rules {
@@ -49,6 +53,7 @@ func (f *UpdateSource) Rules() validation.Rules {
 		rule.Field(&f.ScraperKey, rule.Required, rule.Max(255), model.Unique[models.Source]().Ignore(f.ID)),
 		rule.Field(&f.HealthStatus, rule.Required, rule.In("unknown", "healthy", "degraded", "down")),
 		rule.Field(&f.IsActive, rule.Required),
+		rule.Field(&f.ScrapeIntervalMinutes, rule.Min(1)),
 	)
 }
 
@@ -76,6 +81,9 @@ func SourcesStore(r *web.Request) *web.Response {
 		ScraperKey:   form.ScraperKey,
 		HealthStatus: healthStatus(form.HealthStatus),
 		IsActive:     true,
+		// Zero means the request omitted the field, which lets the column
+		// default apply on insert.
+		ScrapeIntervalMinutes: form.ScrapeIntervalMinutes.Value,
 	}
 	if err := model.Create(r, &source); err != nil {
 		return web.Fail(err)
@@ -105,12 +113,13 @@ func SourcesUpdate(r *web.Request) *web.Response {
 	}
 
 	values := db.Values{
-		"name":          form.Name,
-		"url":           form.URL,
-		"country":       form.Country,
-		"scraper_key":   form.ScraperKey,
-		"health_status": form.HealthStatus,
-		"is_active":     form.IsActive,
+		"name":                    form.Name,
+		"url":                     form.URL,
+		"country":                 form.Country,
+		"scraper_key":             form.ScraperKey,
+		"health_status":           form.HealthStatus,
+		"is_active":               form.IsActive,
+		"scrape_interval_minutes": form.ScrapeIntervalMinutes,
 	}
 	if err := model.Update(r, &source, values); err != nil {
 		return web.Fail(err)

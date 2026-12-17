@@ -14,6 +14,7 @@ import { useHeaderTitle } from '../../navigation/useHeaderTitle';
 import { colors } from '../../theme/tokens';
 import { formatDate } from '../../utils/format';
 import { useDocumentMeta } from '../../utils/useDocumentMeta';
+import { routeId } from '../../utils/routeId';
 import type { RootStackParamList } from '../../navigation/types';
 
 type Navigation = NativeStackNavigationProp<RootStackParamList>;
@@ -38,7 +39,8 @@ function AdminReportDetailBody() {
   const { locale } = useLanguage();
   const navigation = useNavigation<Navigation>();
   const route = useRoute<Route>();
-  const id = route.params.id;
+  // A deep link hands over a string id; in-app navigation hands over a number.
+  const id = routeId(route.params.id);
 
   useHeaderTitle(t('admin.reports.detail_title'));
   useDocumentMeta({ title: t('admin.reports.detail_title') });
@@ -53,6 +55,8 @@ function AdminReportDetailBody() {
   const data = item;
 
   const onReview = (status: 'approved' | 'rejected') => {
+    if (id === undefined) return;
+
     review.mutate(
       { id, input: { status } },
       {
@@ -73,6 +77,12 @@ function AdminReportDetailBody() {
             hint={t('admin.errors.load')}
             testID="report-detail-error"
           />
+        ) : id === undefined ? (
+          <EmptyState
+            title={t('admin.errors.not_found')}
+            hint={t('admin.errors.not_found_hint')}
+            testID="report-detail-not-found"
+          />
         ) : data ? (
           <>
             <Card style={styles.card}>
@@ -87,9 +97,11 @@ function AdminReportDetailBody() {
                 />
               </View>
               <Text style={styles.meta}>
-                {t('admin.reports.reporter', { name: data.user?.name ?? '—' })}
+                {t('admin.reports.reporter', {
+                  name: data.user?.name ?? t('admin.reports.unknown_user'),
+                })}
               </Text>
-              <Text style={styles.meta}>{data.user?.email ?? '—'}</Text>
+              {data.user?.email ? <Text style={styles.meta}>{data.user.email}</Text> : null}
               <Text style={styles.meta}>
                 {formatDate(data.created_at, locale, {
                   day: 'numeric',
@@ -110,11 +122,15 @@ function AdminReportDetailBody() {
 
               <Text style={styles.rowLabel}>{t('admin.reports.current_value')}</Text>
               <Text style={styles.rowValue} testID="report-current-value">
-                {currentValue(scholarship.data ?? data.scholarship ?? null, data.field, t, locale)}
+                {scholarship.isError
+                  ? t('admin.reports.current_value_unavailable')
+                  : currentValue(
+                      scholarship.data ?? data.scholarship ?? null,
+                      data.field,
+                      t,
+                      locale,
+                    )}
               </Text>
-              {scholarship.isError ? (
-                <Text style={styles.hint}>{t('admin.reports.current_value_unavailable')}</Text>
-              ) : null}
 
               <Text style={styles.rowLabel}>{t('admin.reports.message')}</Text>
               <Text style={styles.message} testID="report-message">
@@ -141,7 +157,12 @@ function AdminReportDetailBody() {
             ) : null}
 
             {review.isError ? (
-              <Text style={styles.errorText} testID="report-review-error">
+              <Text
+                style={styles.errorText}
+                testID="report-review-error"
+                accessibilityRole="alert"
+                accessibilityLiveRegion="polite"
+              >
                 {t('admin.errors.action_failed')}
               </Text>
             ) : null}

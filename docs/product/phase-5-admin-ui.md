@@ -1,6 +1,6 @@
 # Phase 5 — Admin UI: build contract
 
-Version 0.1 · 2026-12-17 · Status: plan (ADR 0005 step 1)
+Version 0.2 · 2026-12-17 · Status: shipped (ADR 0005 loop closed)
 Parent: `ROADMAP.md` §"Phase 5 — Admin UI". Exit criterion (unchanged): *an admin
 can run a scrape, review its log, and moderate reports without touching the API
 by hand.*
@@ -40,7 +40,9 @@ apps/mobile/src/
   navigation/useHeaderTitle.ts useNavigation.setOptions({ title }) (localized)
   components/AdminGate.tsx     role gate (signed out / not admin / children)
   components/AdminListRow.tsx  shared row: title, subtitle, badge, chevron
-  components/AdminField.tsx    labeled form field wrapper (label + control + error)
+  components/AdminDeleteButton.tsx  two-step destructive action (arm → confirm)
+  components/AdminSwitch.tsx   labelled boolean toggle (casts gluestack's loose types)
+  components/Input.tsx         labeled field wrapper (label + helper + 422 error)
   screens/admin/
     AdminHomeScreen.tsx
     AdminScholarshipsScreen.tsx
@@ -57,8 +59,10 @@ apps/mobile/src/
   screens/ProfileScreen.tsx    + "Admin console" entry when role === 'admin'
 ```
 
-Backend: one handler `ScrapeRunsShow` in `handlers/admin/scrape_runs.go` +
-route + feature test.
+Backend: `ScrapeRunsShow` (`handlers/admin/scrape_runs.go`) and `ReportsShow`
+(`handlers/admin/reports.go`) — one handler + one route + one feature test each.
+`ReportsShow` already existed for the API-first phase; the mobile surface needed
+the run-detail route, which did not.
 
 ### 2.1 Role gating
 
@@ -106,7 +110,7 @@ All paths under `/api/v1`. Envelope: lists `{ data, meta }`, single resources
 | Run scrape | `POST /admin/sources/{id}/run` → `202 {data: run}` |
 | Run log | `GET /admin/scrape-runs` (`source_id,status,page,per_page`) |
 | Run detail | `GET /admin/scrape-runs/{id}` → `{data: run}` **(new)** |
-| Reports | `GET /admin/reports` (`status,scholarship_id,page,per_page`), `PATCH /admin/reports/{id}` `{status: approved\|rejected}` |
+| Reports | `GET /admin/reports` (`status,scholarship_id,page,per_page`), `GET /admin/reports/{id}`, `PATCH /admin/reports/{id}` `{status: approved\|rejected}` (422 if already reviewed) |
 
 ### 3.1 New backend endpoint
 
@@ -157,7 +161,7 @@ they already exist.
 ## 6. Test plan (ADR 0005 step 2 — before the implementation)
 
 Backend (`apps/api`):
-- `tests/feature/admin_scrape_run_test.go` — new: `GET /admin/scrape-runs/{id}`
+- `tests/feature/admin_scrape_runs_test.go` — extended: `GET /admin/scrape-runs/{id}`
   returns the projected run for an admin, `404` for an unknown id, `403` for a
   non-admin, `401` anonymous. Written red first.
 
@@ -177,22 +181,58 @@ Mobile (`apps/mobile/__tests__`):
 - `admin-nested.test.tsx` — documents/steps/timeline create, update, delete.
 - `profile-admin-entry.test.tsx` — entry hidden for `role: 'user'`, shown for
   `role: 'admin'`.
+- `routeId.test.ts` — deep links deliver path params as strings; `routeId`
+  normalises `'7'` and `7` to the number the API expects.
+- `navigation-linking.test.ts` — every admin deep link resolves to its screen.
 
 Each screen test asserts loading/error/empty at least once across the suite
 (`docs/qa/test-strategy.md` §3).
 
 ## 7. Docs
 
-- `ROADMAP.md` Phase 5 → mark items shipped as they land.
-- `TECH_SPEC.md` §5 (admin endpoints) → add `GET /admin/scrape-runs/{id}`.
-- `docs/adr/` → ADR 0007 for the admin-in-app decision (why not a separate SPA,
-  why not a fifth tab).
-- `.env.example` — no new variables in this phase.
+Done:
 
-## 8. Follow-ups (carried into the PR body)
+- `ROADMAP.md` Phase 5 → items marked shipped.
+- `TECH_SPEC.md` §5 → added `GET /admin/scrape-runs/{id}` and
+  `GET /admin/reports/{id}`.
+- `docs/adr/0007-admin-console-inside-the-app.md` → the admin-in-app decision
+  (why not a separate SPA, why not a fifth tab).
+- `.env.example` — no new variables were needed; this phase added none.
 
-1. Native datetime picker (new dependency + permissions).
-2. Server-side "apply report" action.
-3. Admin pagination beyond the first page for reports/runs.
-4. Worker-level reminder harness (open from Phase 4).
-5. `apps/api/.env.example` missing 4 vars (blocked on an edit grant).
+## 8. Follow-ups (carried into the PR body, none deferred silently)
+
+Declared open at ship time, each with the file that carries it:
+
+1. **Native datetime picker** — `AdminScholarshipEditScreen` binds `deadline_at` /
+   `announced_at` to text `Input`s (`slice(0, 10)` + `toISODate`). Needs
+   `@react-native-community/datetimepicker` and platform permissions.
+2. **Server-side "apply this report"** — `PATCH /admin/reports/{id}` only marks
+   state; the admin edits the scholarship by hand. `handlers/admin/reports.go`.
+3. **Admin pagination beyond page 1** — `AdminScrapeRunsScreen` and
+   `AdminReportsScreen` render page 1 only, although the API returns `meta`.
+   (`AdminScholarshipsScreen` already paginates via `useInfiniteQuery` +
+   `onEndReached`.)
+4. **`SourcesRun` is claim-then-dispatch** — it inserts the `pending` run row and
+   then dispatches the job, with no uniqueness guard, so a failed dispatch leaves
+   an orphan run and two concurrent calls each start a scrape.
+   `handlers/admin/scrape_runs.go:106`.
+5. **`ReportsShow` returns the full `User`** — `With("user", "scholarship")`
+   serializes the reporter's email and every user column to any admin.
+   `handlers/admin/reports.go:79`; project a reporter DTO.
+6. **Dead `CorrectionReport.Reviewer`** — the relation is declared and serialized
+   but never eager-loaded or populated. `models/correction_report.go:28`.
+7. **Timeline `source_id` is not editable** — `AdminTimelineSection` exposes
+   label/date/description only; a timeline event cannot be attributed to a
+   different source.
+8. **Polling has no cap or backoff** — `AdminScrapeRunsScreen` re-queries on a
+   fixed interval while a run is `pending`/`running`.
+9. **Web push (VAPID)** — open from Phase 4.
+10. **Analytics / crash reporting (Sentry)** — not started.
+11. **Worker-level reminder harness** — open from Phase 4.
+12. **`apps/api/.env.example` missing 4 vars** — blocked on an edit grant for that
+    path (ADR 0006).
+13. **Duplicate-pending report constraint is app-level only** — the 409 is
+    enforced in the handler, not by a partial unique index.
+14. **`WithoutOverlapping` TTL left at the framework default** — the three
+    scheduled jobs (`commands/schedule.go`) do not state a lock lifetime.
+15. **Maestro E2E** — component tests cover the screens; no on-device flow test.

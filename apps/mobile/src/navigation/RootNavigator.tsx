@@ -8,6 +8,8 @@ import { ApplicationDetailScreen } from '../screens/ApplicationDetailScreen';
 import { DetailScreen } from '../screens/DetailScreen';
 import { LoginScreen } from '../screens/LoginScreen';
 import { AdminHomeScreen } from '../screens/admin/AdminHomeScreen';
+import { AdminScholarshipsScreen } from '../screens/admin/AdminScholarshipsScreen';
+import { AdminScholarshipEditScreen } from '../screens/admin/AdminScholarshipEditScreen';
 import { AdminSourcesScreen } from '../screens/admin/AdminSourcesScreen';
 import { AdminSourceEditScreen } from '../screens/admin/AdminSourceEditScreen';
 import { AdminScrapeRunsScreen } from '../screens/admin/AdminScrapeRunsScreen';
@@ -22,6 +24,16 @@ export function RootNavigator() {
     <Stack.Navigator screenOptions={{ headerShown: false }}>
       <Stack.Screen name="Main" component={MainTabs} />
       <Stack.Screen name="Admin" component={AdminHomeScreen} options={{ headerShown: true }} />
+      <Stack.Screen
+        name="AdminScholarships"
+        component={AdminScholarshipsScreen}
+        options={{ headerShown: true }}
+      />
+      <Stack.Screen
+        name="AdminScholarshipEdit"
+        component={AdminScholarshipEditScreen}
+        options={{ headerShown: true }}
+      />
       <Stack.Screen
         name="AdminSources"
         component={AdminSourcesScreen}

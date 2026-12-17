@@ -144,8 +144,8 @@ Authed (user, Bearer token):
 Admin (role `admin`, role-gated UI inside the same app):
 - CRUD `/admin/scholarships`, `/admin/documents`, `/admin/steps`, `/admin/timeline`, `/admin/sources`.
 - `POST /admin/scholarships/{id}/verify`, `PATCH /admin/scholarships/{id}/stale`.
-- `GET /admin/scrape-runs`, `POST /admin/sources/{id}/run`.
-- `GET /admin/reports`, `PATCH /admin/reports/{id}`.
+- `GET /admin/scrape-runs`, `GET /admin/scrape-runs/{id}`, `POST /admin/sources/{id}/run`.
+- `GET /admin/reports`, `GET /admin/reports/{id}`, `PATCH /admin/reports/{id}`.
 
 **Conventions:** lists `{ data, meta }`; errors `{ message, errors }`; UTC ISO-8601 datetimes; token guard returns `401 { message }`.
 

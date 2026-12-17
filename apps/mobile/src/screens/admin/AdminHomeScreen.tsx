@@ -80,6 +80,9 @@ function AdminHomeBody() {
             />
           ) : null
         }
+        trailingLabel={
+          pendingCount > 0 ? t('admin.nav.reports_badge', { count: pendingCount }) : undefined
+        }
         onPress={() => navigation.navigate('AdminReports')}
         testID="admin-nav-reports"
       />

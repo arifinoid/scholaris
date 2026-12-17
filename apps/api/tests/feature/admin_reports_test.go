@@ -65,8 +65,34 @@ func TestAdminReportShowReturnsTheReportWithItsRelations(t *testing.T) {
 		AssertJSONPath("data.status", string(models.CorrectionPending)).
 		AssertJSONPath("data.scholarship.id", scholarshipID).
 		AssertJSONPath("data.scholarship.name", scholarship["name"]).
+		AssertJSONPath("data.message", "The deadline shown is one year out of date.").
 		AssertJSONPath("data.user.id", reporter.ID).
 		AssertJSONPath("data.user.email", reporter.Email)
+}
+
+func TestAdminReportUpdateRejectsAnAlreadyReviewedReport(t *testing.T) {
+	client := tests.New(t)
+	client.Seed("scholarships")
+	scholarshipID := firstScholarshipID(t, client)
+
+	report, _ := fileCorrectionReport(t, client, scholarshipID)
+	reportID := int64(report["id"].(float64))
+
+	admin := client.Create(factories.User, func(user *models.User) { user.Role = models.RoleAdmin })
+	client = client.WithToken(loginToken(t, client, admin.Email))
+
+	path := fmt.Sprintf("/api/v1/admin/reports/%d", reportID)
+	client.PatchJSON(path, map[string]any{"status": "approved"}).AssertOK()
+
+	// A second review must not silently rewrite the moderation audit trail.
+	client.PatchJSON(path, map[string]any{"status": "rejected"}).
+		AssertUnprocessable().
+		AssertInvalid("status")
+
+	client.GetJSON(path).
+		AssertOK().
+		AssertJSONPath("data.status", string(models.CorrectionApproved)).
+		AssertJSONPath("data.reviewed_by", admin.ID)
 }
 
 func TestAdminReportShowRequiresAnAdminToken(t *testing.T) {

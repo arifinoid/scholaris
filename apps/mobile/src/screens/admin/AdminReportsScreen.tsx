@@ -4,7 +4,7 @@ import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useTranslation } from 'react-i18next';
 
-import { AdminGate, Card, Chip, EmptyState, Screen, StatusBadge } from '../../components';
+import { AdminGate, Button, Card, Chip, EmptyState, Screen, StatusBadge } from '../../components';
 import { useReports } from '../../api/admin';
 import type { CorrectionReportStatus } from '../../api/types';
 import { useLanguage } from '../../i18n/LanguageProvider';
@@ -102,11 +102,23 @@ function AdminReportsBody() {
           reports.isLoading ? (
             <EmptyState title={t('common.loading')} testID="reports-loading" />
           ) : reports.isError ? (
-            <EmptyState
-              title={t('common.error')}
-              hint={t('admin.errors.load')}
-              testID="reports-load-error"
-            />
+            <View>
+              <EmptyState
+                title={t('common.error')}
+                hint={t('admin.errors.load')}
+                testID="reports-load-error"
+              />
+              <View style={styles.centerAction}>
+                <Button
+                  label={t('common.retry')}
+                  variant="outline"
+                  onPress={() => {
+                    void reports.refetch();
+                  }}
+                  testID="reports-retry"
+                />
+              </View>
+            </View>
           ) : (
             <EmptyState title={t('admin.reports.empty')} testID="reports-empty" />
           )
@@ -178,6 +190,9 @@ const styles = StyleSheet.create({
   },
   filterContent: {
     paddingHorizontal: 16,
+  },
+  centerAction: {
+    alignSelf: 'center',
   },
   listContent: {
     padding: 16,

@@ -4,7 +4,15 @@ import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useTranslation } from 'react-i18next';
 
-import { AdminGate, AdminListRow, Chip, EmptyState, Screen, StatusBadge } from '../../components';
+import {
+  AdminGate,
+  AdminListRow,
+  Button,
+  Chip,
+  EmptyState,
+  Screen,
+  StatusBadge,
+} from '../../components';
 import { useAdminSources, useScrapeRuns } from '../../api/admin';
 import type { ScrapeRun, ScrapeRunStatus } from '../../api/types';
 import { useLanguage } from '../../i18n/LanguageProvider';
@@ -150,11 +158,23 @@ function AdminScrapeRunsBody() {
           runs.isLoading ? (
             <EmptyState title={t('common.loading')} testID="runs-loading" />
           ) : runs.isError ? (
-            <EmptyState
-              title={t('common.error')}
-              hint={t('admin.errors.load')}
-              testID="runs-load-error"
-            />
+            <View>
+              <EmptyState
+                title={t('common.error')}
+                hint={t('admin.errors.load')}
+                testID="runs-load-error"
+              />
+              <View style={styles.centerAction}>
+                <Button
+                  label={t('common.retry')}
+                  variant="outline"
+                  onPress={() => {
+                    void runs.refetch();
+                  }}
+                  testID="runs-retry"
+                />
+              </View>
+            </View>
           ) : (
             <EmptyState title={t('admin.runs.empty')} testID="runs-empty" />
           )
@@ -170,6 +190,7 @@ function AdminScrapeRunsBody() {
                 testID={`run-status-${item.id}`}
               />
             }
+            trailingLabel={t(`admin.runs.status_${item.status}`)}
             onPress={() => navigation.navigate('AdminScrapeRunDetail', { id: item.id })}
             testID={`run-${item.id}`}
           />
@@ -201,6 +222,9 @@ const styles = StyleSheet.create({
   },
   filterContent: {
     paddingHorizontal: 16,
+  },
+  centerAction: {
+    alignSelf: 'center',
   },
   listContent: {
     paddingBottom: 40,

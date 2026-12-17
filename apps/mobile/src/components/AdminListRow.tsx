@@ -8,6 +8,11 @@ export interface AdminListRowProps {
   subtitle?: string;
   /** Right-hand accessory, usually a `StatusBadge`. */
   trailing?: React.ReactNode;
+  /**
+   * Accessible name of `trailing`. The label overrides the children, so a badge
+   * that is not described here is never announced.
+   */
+  trailingLabel?: string;
   onPress: () => void;
   testID?: string;
 }
@@ -17,13 +22,22 @@ export interface AdminListRowProps {
  * badge. Used by the console and by every admin list so rows share one
  * accessible button treatment and touch target.
  */
-export function AdminListRow({ title, subtitle, trailing, onPress, testID }: AdminListRowProps) {
+export function AdminListRow({
+  title,
+  subtitle,
+  trailing,
+  trailingLabel,
+  onPress,
+  testID,
+}: AdminListRowProps) {
+  const parts = [title, subtitle, trailingLabel].filter(Boolean);
+
   return (
     <Pressable
       onPress={onPress}
       testID={testID}
       accessibilityRole="button"
-      accessibilityLabel={subtitle ? `${title}, ${subtitle}` : title}
+      accessibilityLabel={parts.join(', ')}
       style={({ pressed }) => [styles.base, pressed && styles.pressed]}
     >
       <View style={styles.text}>

@@ -27,7 +27,14 @@ func TestAdminScrapeRunShowReturnsTheRunWithItsSource(t *testing.T) {
 		AssertJSONPath("data.status", string(models.ScrapeSuccess)).
 		AssertJSONPath("data.source_id", source.ID).
 		AssertJSONPath("data.source.name", source.Name).
-		AssertJSONPath("data.meta.stale_count", 4)
+		AssertJSONPath("data.source.url", source.URL).
+		AssertJSONPath("data.meta.stale_count", 4).
+		// The source projection is a summary, so the scraper configuration must
+		// not travel with the run log.
+		AssertJSONMissingPath("data.source.scraper_key").
+		AssertJSONMissingPath("data.source.scrape_interval_minutes").
+		AssertJSONMissingPath("data.source.last_scraped_at").
+		AssertJSONMissingPath("data.source.created_at")
 }
 
 func TestAdminScrapeRunShowRequiresAnAdminToken(t *testing.T) {

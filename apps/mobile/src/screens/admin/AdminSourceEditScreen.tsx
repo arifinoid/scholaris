@@ -3,14 +3,23 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useTranslation } from 'react-i18next';
-import { Switch as GluestackSwitch } from '@gluestack-ui/themed';
 
-import { AdminGate, Button, Card, Chip, Input, Screen } from '../../components';
+import {
+  AdminGate,
+  AdminSwitch,
+  Button,
+  Card,
+  Chip,
+  EmptyState,
+  Input,
+  Screen,
+} from '../../components';
 import { useAdminSources, useCreateSource, useUpdateSource } from '../../api/admin';
 import { ApiError } from '../../api/client';
 import type { SourceHealthStatus, SourceInput } from '../../api/types';
 import { useHeaderTitle } from '../../navigation/useHeaderTitle';
 import { colors } from '../../theme/tokens';
+import { routeId } from '../../utils/routeId';
 import type { RootStackParamList } from '../../navigation/types';
 
 type Navigation = NativeStackNavigationProp<RootStackParamList>;
@@ -24,14 +33,6 @@ const SCRAPER_KEYS = [
 ] as const;
 
 const HEALTH_STATUSES: SourceHealthStatus[] = ['unknown', 'healthy', 'degraded', 'down'];
-
-const StyledSwitch = GluestackSwitch as unknown as React.ComponentType<{
-  value?: boolean;
-  onValueChange?: (value: boolean) => void;
-  disabled?: boolean;
-  testID?: string;
-  accessibilityLabel?: string;
-}>;
 
 const emptyForm: SourceInput = {
   name: '',
@@ -55,7 +56,8 @@ function AdminSourceEditBody() {
   const { t } = useTranslation();
   const navigation = useNavigation<Navigation>();
   const route = useRoute<RouteProp<RootStackParamList, 'AdminSourceEdit'>>();
-  const id = route.params?.id;
+  // A deep link hands over a string id; in-app navigation hands over a number.
+  const id = routeId(route.params?.id);
 
   useHeaderTitle(id ? t('admin.sources.edit_title') : t('admin.sources.add_title'));
 
@@ -70,6 +72,8 @@ function AdminSourceEditBody() {
 
   const [form, setForm] = useState<SourceInput>(emptyForm);
   const [loadedId, setLoadedId] = useState<number | null>(null);
+  // Held as text so the field can be emptied; the payload is parsed on save.
+  const [intervalText, setIntervalText] = useState(String(emptyForm.scrape_interval_minutes));
 
   // Seed the form once the source arrives; an edit never overwrites what the
   // admin has already typed.
@@ -84,6 +88,7 @@ function AdminSourceEditBody() {
       scrape_interval_minutes: existing.scrape_interval_minutes,
       is_active: existing.is_active,
     });
+    setIntervalText(String(existing.scrape_interval_minutes));
     setLoadedId(existing.id);
   }, [existing, loadedId]);
 
@@ -94,13 +99,15 @@ function AdminSourceEditBody() {
 
   const fieldError = (field: string) => fieldErrors?.[field]?.[0];
 
-  const minutesText = String(form.scrape_interval_minutes ?? '');
   const minutesError = fieldError('scrape_interval_minutes');
 
   const onSave = () => {
+    const minutes = Number(intervalText);
     const payload: SourceInput = {
       ...form,
-      scrape_interval_minutes: Number(minutesText),
+      // An unparseable value becomes 0 so the API rejects it with a field error
+      // instead of the client sending `null` and hiding the mistake.
+      scrape_interval_minutes: Number.isFinite(minutes) ? minutes : 0,
     };
     // The create and update hooks have different variable shapes, so they are
     // called explicitly rather than through a shared union-typed reference.
@@ -112,6 +119,52 @@ function AdminSourceEditBody() {
   };
 
   const saving = createSource.isPending || updateSource.isPending;
+
+  // An edit is only editable once its row has arrived; a deep link must not
+  // leave the admin staring at an empty form with a disabled Save button.
+  if (id && sources.isLoading) {
+    return (
+      <Screen>
+        <EmptyState title={t('common.loading')} testID="source-edit-loading" />
+      </Screen>
+    );
+  }
+
+  if (id && sources.isError) {
+    return (
+      <Screen>
+        <View>
+          <EmptyState
+            title={t('common.error')}
+            hint={t('admin.errors.load')}
+            testID="source-edit-error"
+          />
+          <View style={styles.centerAction}>
+            <Button
+              label={t('common.retry')}
+              variant="outline"
+              onPress={() => {
+                void sources.refetch();
+              }}
+              testID="source-edit-retry"
+            />
+          </View>
+        </View>
+      </Screen>
+    );
+  }
+
+  if (id && !existing) {
+    return (
+      <Screen>
+        <EmptyState
+          title={t('admin.sources.not_found')}
+          hint={t('admin.sources.not_found_hint')}
+          testID="source-edit-not-found"
+        />
+      </Screen>
+    );
+  }
 
   return (
     <Screen>
@@ -151,26 +204,22 @@ function AdminSourceEditBody() {
             testID="source-scraper-key"
           />
 
-          {form.scraper_key.length === 0 ? null : (
-            <View style={styles.keyRow}>
-              {SCRAPER_KEYS.map((key) => (
-                <Chip
-                  key={key}
-                  label={key}
-                  active={form.scraper_key === key}
-                  onPress={() => patch({ scraper_key: key })}
-                  testID={`source-key-${key}`}
-                />
-              ))}
-            </View>
-          )}
+          <View style={styles.keyRow}>
+            {SCRAPER_KEYS.map((key) => (
+              <Chip
+                key={key}
+                label={key}
+                active={form.scraper_key === key}
+                onPress={() => patch({ scraper_key: key })}
+                testID={`source-key-${key}`}
+              />
+            ))}
+          </View>
 
           <Input
             label={t('admin.sources.field_interval')}
-            value={minutesText}
-            onChangeText={(value) =>
-              patch({ scrape_interval_minutes: Number.isNaN(Number(value)) ? 0 : Number(value) })
-            }
+            value={intervalText}
+            onChangeText={setIntervalText}
             errorText={minutesError}
             helperText={t('admin.sources.field_interval_hint')}
             keyboardType="number-pad"
@@ -195,7 +244,7 @@ function AdminSourceEditBody() {
               <Text style={styles.fieldLabel}>{t('admin.sources.field_active')}</Text>
               <Text style={styles.fieldHint}>{t('admin.sources.field_active_hint')}</Text>
             </View>
-            <StyledSwitch
+            <AdminSwitch
               value={form.is_active}
               onValueChange={(is_active) => patch({ is_active })}
               disabled={saving}
@@ -205,7 +254,12 @@ function AdminSourceEditBody() {
           </View>
 
           {error && !fieldErrors ? (
-            <Text style={styles.errorText} testID="source-form-error">
+            <Text
+              style={styles.errorText}
+              testID="source-form-error"
+              accessibilityRole="alert"
+              accessibilityLiveRegion="polite"
+            >
               {t('admin.errors.save')}
             </Text>
           ) : null}
@@ -271,6 +325,9 @@ const styles = StyleSheet.create({
   },
   actions: {
     gap: 8,
+  },
+  centerAction: {
+    alignSelf: 'center',
   },
   errorText: {
     marginBottom: 12,

@@ -49,6 +49,8 @@ export const linking: LinkingOptions<RootStackParamList> = {
       ApplicationDetail: 'applications/:id',
       Login: 'login',
       Admin: 'admin',
+      AdminScholarships: 'admin/scholarships',
+      AdminScholarshipEdit: 'admin/scholarships/:id?',
       AdminSources: 'admin/sources',
       AdminSourceEdit: 'admin/sources/:id?',
       AdminScrapeRuns: 'admin/scrape-runs',

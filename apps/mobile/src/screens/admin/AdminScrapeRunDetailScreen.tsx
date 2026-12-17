@@ -11,6 +11,7 @@ import { useHeaderTitle } from '../../navigation/useHeaderTitle';
 import { colors } from '../../theme/tokens';
 import { formatDate, formatNumber } from '../../utils/format';
 import { useDocumentMeta } from '../../utils/useDocumentMeta';
+import { routeId } from '../../utils/routeId';
 import type { RootStackParamList } from '../../navigation/types';
 import type { ScrapeRunStatus } from '../../api/types';
 
@@ -37,7 +38,8 @@ function AdminScrapeRunDetailBody() {
   const { locale } = useLanguage();
   const navigation = useNavigation<Navigation>();
   const route = useRoute<Route>();
-  const id = route.params.id;
+  // A deep link hands over a string id; in-app navigation hands over a number.
+  const id = routeId(route.params.id);
 
   useHeaderTitle(t('admin.runs.detail_title'));
   useDocumentMeta({ title: t('admin.runs.detail_title') });
@@ -57,6 +59,12 @@ function AdminScrapeRunDetailBody() {
             title={t('common.error')}
             hint={t('admin.errors.load')}
             testID="run-detail-error"
+          />
+        ) : id === undefined ? (
+          <EmptyState
+            title={t('admin.errors.not_found')}
+            hint={t('admin.errors.not_found_hint')}
+            testID="run-detail-not-found"
           />
         ) : data ? (
           <>
@@ -154,7 +162,12 @@ function AdminScrapeRunDetailBody() {
             ) : null}
 
             {runAgain.isError ? (
-              <Text style={styles.errorText} testID="run-again-error">
+              <Text
+                style={styles.errorText}
+                testID="run-again-error"
+                accessibilityRole="alert"
+                accessibilityLiveRegion="polite"
+              >
                 {t('admin.errors.action_failed')}
               </Text>
             ) : null}

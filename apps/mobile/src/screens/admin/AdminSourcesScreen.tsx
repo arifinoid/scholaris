@@ -74,7 +74,12 @@ function AdminSourcesBody() {
       </View>
 
       {runSource.isError || deleteSource.isError ? (
-        <Text style={styles.errorText} testID="sources-error">
+        <Text
+          style={styles.errorText}
+          testID="sources-error"
+          accessibilityRole="alert"
+          accessibilityLiveRegion="polite"
+        >
           {t('admin.errors.action_failed')}
         </Text>
       ) : null}
@@ -91,11 +96,23 @@ function AdminSourcesBody() {
           sources.isLoading ? (
             <EmptyState title={t('common.loading')} testID="sources-loading" />
           ) : sources.isError ? (
-            <EmptyState
-              title={t('common.error')}
-              hint={t('admin.errors.load')}
-              testID="sources-load-error"
-            />
+            <View>
+              <EmptyState
+                title={t('common.error')}
+                hint={t('admin.errors.load')}
+                testID="sources-load-error"
+              />
+              <View style={styles.centerAction}>
+                <Button
+                  label={t('common.retry')}
+                  variant="outline"
+                  onPress={() => {
+                    void sources.refetch();
+                  }}
+                  testID="sources-retry"
+                />
+              </View>
+            </View>
           ) : (
             <EmptyState title={t('admin.sources.empty')} testID="sources-empty" />
           )
@@ -182,6 +199,9 @@ const styles = StyleSheet.create({
   actionRow: {
     marginTop: 12,
     alignSelf: 'flex-start',
+  },
+  centerAction: {
+    alignSelf: 'center',
   },
   listContent: {
     padding: 16,
