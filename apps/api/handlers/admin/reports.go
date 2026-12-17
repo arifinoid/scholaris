@@ -72,6 +72,21 @@ func ReportsIndex(r *web.Request) *web.Response {
 	})
 }
 
+// ReportsShow returns one correction report with its reporter and the flagged
+// scholarship eager-loaded. The moderation screen opens a report from a
+// notification or a shared link, so it cannot rely on the row being on the
+// first page of the list.
+func ReportsShow(r *web.Request) *web.Response {
+	report, err := model.Query[models.CorrectionReport]().
+		With("user", "scholarship").
+		FromRoute(r, "id")
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return web.JSON(map[string]any{"data": report})
+}
+
 // UpdateReport is the moderation payload for a correction report.
 type UpdateReport struct {
 	Status string `json:"status"`
@@ -97,6 +112,12 @@ func ReportsUpdate(r *web.Request) *web.Response {
 	form, err := r.Validate[UpdateReport]()
 	if err != nil {
 		return web.Fail(err)
+	}
+
+	// Reviewing is a one-shot transition; a second call would silently rewrite
+	// who reviewed the report and when.
+	if report.Status != models.CorrectionPending {
+		return web.Invalid("status", "This report has already been reviewed.")
 	}
 
 	admin := models.CurrentUser(r)

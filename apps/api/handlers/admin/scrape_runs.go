@@ -90,6 +90,18 @@ func ScrapeRunsIndex(r *web.Request) *web.Response {
 	})
 }
 
+// ScrapeRunsShow returns one scrape run with its source summary. The admin run
+// log opens a run directly from a notification or a shared link, so it cannot
+// rely on the row being on the first page of the list.
+func ScrapeRunsShow(r *web.Request) *web.Response {
+	run, err := model.Query[models.ScrapeRun]().With("source").FromRoute(r, "id")
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return web.JSON(map[string]any{"data": scrapeRunItem(run)})
+}
+
 // SourcesRun queues a scrape for one source and returns the pending run.
 func SourcesRun(r *web.Request) *web.Response {
 	source, err := model.FromRoute[models.Source](r, "id")

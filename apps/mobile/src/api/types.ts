@@ -79,6 +79,8 @@ export interface Scholarship {
   url: string | null;
   source_id?: number | null;
   stale_flag: boolean;
+  /** Set by `POST /admin/scholarships/{id}/verify`; null until then. */
+  verified_at?: string | null;
   created_at: string;
   updated_at: string;
   source?: Source | null;
@@ -349,4 +351,171 @@ export interface CorrectionReport {
 export interface CreateReportInput {
   field: CorrectionReportField;
   message: string;
+}
+
+/* ------------------------------------------------------------------ *
+ * Admin contract (`/api/v1/admin/*`, TECH_SPEC §5)
+ * ------------------------------------------------------------------ */
+
+/**
+ * The admin Source representation: the public `Source` plus the scraper
+ * wiring an admin can edit.
+ */
+export interface AdminSource {
+  id: number;
+  name: string;
+  url: string;
+  country: string;
+  scraper_key: string;
+  health_status: SourceHealthStatus;
+  last_scraped_at: string | null;
+  scrape_interval_minutes: number;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+/** `POST /admin/sources` and `PUT /admin/sources/{id}` body. */
+export interface SourceInput {
+  name: string;
+  url: string;
+  country: string;
+  scraper_key: string;
+  health_status: SourceHealthStatus;
+  scrape_interval_minutes?: number;
+  is_active: boolean;
+}
+
+export type ScrapeRunStatus = 'pending' | 'running' | 'success' | 'failed';
+
+/** The source summary nested in a scrape run (fewer fields than `AdminSource`). */
+export interface ScrapeRunSource {
+  id: number;
+  name: string;
+  url: string;
+  country: string;
+  health_status: SourceHealthStatus;
+}
+
+/** One `scrape_runs` row as the admin API renders it. */
+export interface ScrapeRun {
+  id: number;
+  source_id: number;
+  status: ScrapeRunStatus;
+  started_at: string | null;
+  finished_at: string | null;
+  duration_ms: number;
+  fetched_count: number;
+  created_count: number;
+  updated_count: number;
+  skipped_count: number;
+  error: string | null;
+  meta: { stale_count: number };
+  created_at: string;
+  updated_at: string;
+  source?: ScrapeRunSource | null;
+}
+
+export interface ScrapeRunListMeta {
+  current_page: number;
+  from: number | null;
+  to: number | null;
+  per_page: number;
+  last_page: number;
+  total: number;
+}
+
+export interface PaginatedScrapeRuns {
+  data: ScrapeRun[];
+  meta: ScrapeRunListMeta;
+}
+
+export interface ScrapeRunListParams {
+  source_id?: number;
+  status?: ScrapeRunStatus | '';
+  page?: number;
+  per_page?: number;
+}
+
+/** A correction report with the reporter and scholarship the admin API eager-loads. */
+export interface AdminReport extends CorrectionReport {
+  user?: { id: number; name: string; email: string } | null;
+  scholarship?: ScholarshipSummary | null;
+}
+
+export interface ReportListMeta {
+  current_page: number;
+  from: number | null;
+  to: number | null;
+  per_page: number;
+  last_page: number;
+  total: number;
+}
+
+export interface PaginatedReports {
+  data: AdminReport[];
+  meta: ReportListMeta;
+}
+
+export interface ReportListParams {
+  status?: CorrectionReportStatus | '';
+  scholarship_id?: number;
+  page?: number;
+  per_page?: number;
+}
+
+/** `PATCH /admin/reports/{id}` body. */
+export interface ReviewReportInput {
+  status: Extract<CorrectionReportStatus, 'approved' | 'rejected'>;
+}
+
+/** `POST /admin/scholarships` body; every column a scholarship row needs. */
+export interface ScholarshipInput {
+  slug: string;
+  name: string;
+  provider: string;
+  country: string;
+  level: ScholarshipLevel;
+  funding: Funding;
+  status: ScholarshipStatus;
+  deadline_at?: string | null;
+  announced_at?: string | null;
+  duration?: string | null;
+  language?: string | null;
+  eligibility_summary?: string | null;
+  benefits?: string | null;
+  url?: string | null;
+  source_id?: number | null;
+}
+
+/** `PUT /admin/scholarships/{id}` body; only the sent fields are written. */
+export type ScholarshipPatch = Partial<ScholarshipInput>;
+
+/** `PATCH /admin/scholarships/{id}/stale` body. */
+export interface StaleInput {
+  stale_flag: boolean;
+}
+
+/** `POST /admin/scholarships/{id}/documents` and `PUT /admin/documents/{id}` body. */
+export interface DocumentInput {
+  name: string;
+  is_required: boolean;
+  description?: string | null;
+  sort_order: number;
+}
+
+/** `POST /admin/scholarships/{id}/steps` and `PUT /admin/steps/{id}` body. */
+export interface StepInput {
+  order: number;
+  title: string;
+  description?: string | null;
+  offset_days: number;
+}
+
+/** `POST /admin/scholarships/{id}/timeline` and `PUT /admin/timeline/{id}` body. */
+export interface TimelineEventInput {
+  event_date?: string | null;
+  label: string;
+  description?: string | null;
+  source_id?: number | null;
 }

@@ -114,6 +114,20 @@ export function ProfileScreen() {
           )}
         </Card>
 
+        {isAuthenticated && user?.role === 'admin' ? (
+          <Card style={styles.card}>
+            <Text style={styles.sectionTitle}>{t('admin.title')}</Text>
+            <Text style={styles.rowHint}>{t('admin.profile_hint')}</Text>
+            <View style={styles.actionRow}>
+              <Button
+                label={t('admin.open_console')}
+                onPress={() => navigation.navigate('Admin')}
+                testID="profile-admin-console"
+              />
+            </View>
+          </Card>
+        ) : null}
+
         <Card style={styles.card}>
           <Text style={styles.sectionTitle}>{t('language.label')}</Text>
           <View style={styles.languageRow}>

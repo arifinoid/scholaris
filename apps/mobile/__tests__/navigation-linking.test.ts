@@ -37,6 +37,14 @@ describe('navigation linking', () => {
     expect(state?.routes.map((route) => route.name)).toEqual(['Main', 'Detail']);
   });
 
+  it('delivers an admin path param as a string, so screens must normalise it', () => {
+    const route = focusedRoute(getStateFromPath('/admin/sources/1', config));
+
+    expect(route?.name).toBe('AdminSourceEdit');
+    // React Navigation only coerces params when the linking config parses them.
+    expect(route?.params).toEqual({ id: '1' });
+  });
+
   it('maps the root path to Main', () => {
     const route = focusedRoute(getStateFromPath('/', config));
 
