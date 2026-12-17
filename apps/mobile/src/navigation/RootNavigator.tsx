@@ -12,6 +12,8 @@ import { AdminSourcesScreen } from '../screens/admin/AdminSourcesScreen';
 import { AdminSourceEditScreen } from '../screens/admin/AdminSourceEditScreen';
 import { AdminScrapeRunsScreen } from '../screens/admin/AdminScrapeRunsScreen';
 import { AdminScrapeRunDetailScreen } from '../screens/admin/AdminScrapeRunDetailScreen';
+import { AdminReportsScreen } from '../screens/admin/AdminReportsScreen';
+import { AdminReportDetailScreen } from '../screens/admin/AdminReportDetailScreen';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
@@ -38,6 +40,16 @@ export function RootNavigator() {
       <Stack.Screen
         name="AdminScrapeRunDetail"
         component={AdminScrapeRunDetailScreen}
+        options={{ headerShown: true }}
+      />
+      <Stack.Screen
+        name="AdminReports"
+        component={AdminReportsScreen}
+        options={{ headerShown: true }}
+      />
+      <Stack.Screen
+        name="AdminReportDetail"
+        component={AdminReportDetailScreen}
         options={{ headerShown: true }}
       />
       <Stack.Screen name="Detail" component={DetailScreen} options={{ headerShown: true }} />

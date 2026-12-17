@@ -40,6 +40,7 @@ export const adminKeys = {
   scrapeRuns: (params: ScrapeRunListParams) => ['admin', 'scrape-runs', params] as const,
   scrapeRun: (id: number) => ['admin', 'scrape-runs', id] as const,
   reports: (params: ReportListParams) => ['admin', 'reports', params] as const,
+  report: (id: number) => ['admin', 'reports', id] as const,
   pendingReports: ['admin', 'reports', 'pending'] as const,
 };
 
@@ -312,6 +313,12 @@ export async function fetchReports(params: ReportListParams = {}): Promise<Pagin
   return apiRequest<PaginatedReports>('/admin/reports', { query });
 }
 
+/** `GET /admin/reports/{id}` — one report with its reporter and scholarship. */
+export async function fetchReport(id: number): Promise<AdminReport> {
+  const payload = await apiRequest<AdminReport | { data: AdminReport }>(`/admin/reports/${id}`);
+  return unwrapData(payload);
+}
+
 /** `PATCH /admin/reports/{id}` — approve or reject. */
 export async function reviewReport(id: number, input: ReviewReportInput): Promise<AdminReport> {
   const payload = await apiRequest<AdminReport | { data: AdminReport }>(`/admin/reports/${id}`, {
@@ -408,6 +415,14 @@ export function useReports(params: ReportListParams = {}) {
   return useQuery({
     queryKey: adminKeys.reports(params),
     queryFn: () => fetchReports(params),
+  });
+}
+
+export function useReport(id: number | undefined): UseQueryResult<AdminReport, Error> {
+  return useQuery({
+    queryKey: adminKeys.report(id ?? 0),
+    queryFn: () => fetchReport(id ?? 0),
+    enabled: Boolean(id),
   });
 }
 

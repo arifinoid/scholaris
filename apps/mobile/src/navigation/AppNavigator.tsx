@@ -53,6 +53,8 @@ export const linking: LinkingOptions<RootStackParamList> = {
       AdminSourceEdit: 'admin/sources/:id?',
       AdminScrapeRuns: 'admin/scrape-runs',
       AdminScrapeRunDetail: 'admin/scrape-runs/:id',
+      AdminReports: 'admin/reports',
+      AdminReportDetail: 'admin/reports/:id',
     },
   },
 };

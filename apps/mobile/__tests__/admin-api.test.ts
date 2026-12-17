@@ -13,6 +13,7 @@ import {
   fetchAdminScholarship,
   fetchAdminScholarships,
   fetchDocuments,
+  fetchReport,
   fetchReports,
   fetchScrapeRun,
   fetchScrapeRuns,
@@ -334,6 +335,22 @@ describe('admin api client', () => {
       'http://127.0.0.1:8000/api/v1/admin/scrape-runs/41',
     );
     expect(result.meta.stale_count).toBe(1);
+  });
+
+  it('fetches one report with its reporter and scholarship', async () => {
+    const fetchMock = jest.spyOn(globalThis, 'fetch').mockResolvedValue(
+      jsonResponse({
+        data: { id: 12, field: 'deadline_at', message: 'Out of date.', user: { id: 1 } },
+      }),
+    );
+
+    const result = await fetchReport(12);
+
+    expect(String(fetchMock.mock.calls[0][0])).toBe(
+      'http://127.0.0.1:8000/api/v1/admin/reports/12',
+    );
+    expect(result.field).toBe('deadline_at');
+    expect(result.user?.id).toBe(1);
   });
 
   it('lists reports filtered by status', async () => {
