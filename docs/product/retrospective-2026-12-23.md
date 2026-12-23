@@ -86,7 +86,10 @@ DreamApply portal; `BaseURL()` was rewritten from the 404 `/apply/` path to
 `https://apply.stipendiumhungaricum.hu/`, the deadline is now read from the
 portal's news cards (the call documents are PDFs), and each degree level becomes
 its own item. Verified against the live portal as `ScholarisBot`: 3 items,
-deadline `2027-02-01`, source `healthy`. Declared follow-up: the deadline is
+deadline `2027-02-01`, source `healthy`. Reviewing the diff then found four news
+cards with "deadline" in the title — three are medical-certificate reminders —
+and the parser had been taking the first, correct only by feed order; it now
+prefers a title naming the application. Declared follow-up: the deadline is
 currently parsed from prose, so reading the call PDFs would make it structural
 — it needs a PDF dependency and stays out of this increment.
 

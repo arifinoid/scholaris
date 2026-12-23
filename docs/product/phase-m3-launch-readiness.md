@@ -261,6 +261,15 @@ a nil scraped deadline would erase a value an admin verified.
 `adapterSources["Hungarian Government"].URL` was changed to match, so a fresh
 seed no longer writes the dead path.
 
+Reading the saved portal page properly — rather than only running the tests —
+then found that **four** news cards carry "deadline" in the title, three of them
+reminders about uploading a medical certificate (one dated 8 May 2023). The
+parser took the first match, which was right only because the feed happens to be
+newest-first. It now prefers a title that also names the application and takes
+the latest date among those, so the answer does not depend on feed order; a test
+places the medical-certificate reminder ahead of the application post
+(`2023-05-08` before the fix, `2027-02-01` after).
+
 Verified against the live portal as `ScholarisBot/1.0`, not only against a
 fixture: `POST /api/v1/admin/sources/19/run` → 202, the worker ran
 `jobs.ScrapeSource` in 600 ms, the run recorded `success, fetched 3, updated 3`,
