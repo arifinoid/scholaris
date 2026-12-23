@@ -401,8 +401,10 @@ func TestDispatchScrapersEnqueuesOnlyDueSources(t *testing.T) {
 	now := client.Now()
 	ctx := client.Context()
 
-	dueNever := createSource(t, ctx, "due-never")
-	dueStale := createSource(t, ctx, "due-stale")
+	// Every source here carries a real adapter key except unadapted, so the only
+	// reasons a job may be skipped are due-ness, activity, or a missing adapter.
+	dueNever := createSource(t, ctx, "stipendium-hungaricum")
+	dueStale := createSource(t, ctx, "australia-awards")
 	if err := model.Update(ctx, &dueStale, db.Values{
 		"last_scraped_at":         now.Add(-2 * time.Hour),
 		"scrape_interval_minutes": 60,
@@ -410,7 +412,7 @@ func TestDispatchScrapersEnqueuesOnlyDueSources(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	fresh := createSource(t, ctx, "fresh")
+	fresh := createSource(t, ctx, "study-in-korea")
 	if err := model.Update(ctx, &fresh, db.Values{
 		"last_scraped_at":         now.Add(-30 * time.Minute),
 		"scrape_interval_minutes": 60,
@@ -418,10 +420,12 @@ func TestDispatchScrapersEnqueuesOnlyDueSources(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	inactive := createSource(t, ctx, "inactive")
+	inactive := createSource(t, ctx, "turkiye-burslari")
 	if err := model.Update(ctx, &inactive, db.Values{"is_active": false}); err != nil {
 		t.Fatal(err)
 	}
+
+	unadapted := createSource(t, ctx, "no-such-adapter")
 
 	client.Attempt(jobs.DispatchScrapers{}).AssertSucceeded()
 
@@ -430,6 +434,8 @@ func TestDispatchScrapersEnqueuesOnlyDueSources(t *testing.T) {
 		return job.Job.SourceID == dueNever.ID || job.Job.SourceID == dueStale.ID
 	})
 	queued.AssertNotPushed(func(job queuetest.Job[jobs.ScrapeSource]) bool {
-		return job.Job.SourceID == fresh.ID || job.Job.SourceID == inactive.ID
+		return job.Job.SourceID == fresh.ID ||
+			job.Job.SourceID == inactive.ID ||
+			job.Job.SourceID == unadapted.ID
 	})
 }

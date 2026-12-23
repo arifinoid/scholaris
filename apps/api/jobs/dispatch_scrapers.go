@@ -9,26 +9,35 @@ import (
 	"go.laravel.com/queue"
 
 	"app/models"
+	"app/scraper/sources"
 )
 
 // defaultScrapeInterval applies to a source that has no interval stored yet.
 const defaultScrapeInterval = 24 * time.Hour
 
 // DispatchScrapers queues a ScrapeSource job for every active source whose
-// scrape interval has elapsed.
+// scrape interval has elapsed and that has a registered adapter. A source with
+// no adapter has nothing to scrape: dispatching it would record a failed run
+// every interval and notify the admins for a source that was never scrapable.
+// Scraping one on purpose, through the admin run-now action, still reports the
+// missing adapter.
 type DispatchScrapers struct{}
 
 func (DispatchScrapers) Handle(ctx context.Context) error {
 	now := date.Now(ctx).UTC()
 
-	sources, err := model.Query[models.Source]().
+	active, err := model.Query[models.Source]().
 		WhereEq("is_active", true).
 		Get(ctx)
 	if err != nil {
 		return err
 	}
 
-	for _, source := range sources {
+	for _, source := range active {
+		if _, ok := sources.All[source.ScraperKey]; !ok {
+			continue
+		}
+
 		if !scrapeDue(source, now) {
 			continue
 		}
