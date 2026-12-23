@@ -41,7 +41,7 @@ func TestTheScholarshipDetailReturnsItsRelations(t *testing.T) {
 			},
 		}).
 		AssertJSONPath("data.slug", "stipendium-hungaricum").
-		AssertJSONPath("data.deadline_at", "2026-01-15T00:00:00Z").
+		AssertJSONPath("data.deadline_at", "2027-02-01T00:00:00Z").
 		AssertJSONPath("data.source.name", "Hungarian Government").
 		AssertJSONPath("data.source.health_status", "unknown").
 		AssertJSONCount("data.documents", 8).
@@ -51,7 +51,7 @@ func TestTheScholarshipDetailReturnsItsRelations(t *testing.T) {
 		AssertJSONPath("data.steps.0.order", 1).
 		AssertJSONCount("data.timeline", 2).
 		AssertJSONPath("data.timeline.0.label", "Application deadline").
-		AssertJSONPath("data.timeline.0.event_date", "2026-01-15T00:00:00Z").
+		AssertJSONPath("data.timeline.0.event_date", "2027-02-01T00:00:00Z").
 		AssertJSONPath("data.timeline.1.event_date", nil)
 }
 
@@ -84,9 +84,9 @@ func TestMetaFiltersReturnsDistinctValues(t *testing.T) {
 		AssertJSONStructure(map[string]any{
 			"data": []any{"countries", "levels", "providers"},
 		}).
-		AssertJSONPath("data.levels", []any{"s1", "s2"}).
-		AssertJSONCount("data.countries", 16).
-		AssertJSONCount("data.providers", 17)
+		AssertJSONPath("data.levels", []any{"s1", "s2", "s3"}).
+		AssertJSONCount("data.countries", 31).
+		AssertJSONCount("data.providers", 32)
 }
 
 func TestTheScholarshipDetailsSeederIsIdempotent(t *testing.T) {

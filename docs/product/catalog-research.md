@@ -1,8 +1,16 @@
 # Catalog Research — Scholaris Seed Scholarships
 
-Version 0.1 · 2026-12-13 · Status: research draft
-Scope: the 18 fully-funded overseas scholarships in `data/scholarships.seed.json`.
+Version 0.2 · 2026-12-23 · Status: research draft, partly superseded by the M3-2 re-verification
+Scope: the 18 fully-funded overseas scholarships in `data/scholarships.seed.json`
+(the catalog has since grown to 33 rows; the new rows were researched separately
+during M3-2).
 Method: direct WebFetch of official provider sites plus a prior competitor scan. WebSearch and the Wayback Machine were unavailable/blocked in this environment (see "Environment limitations" below), so claims that could not be checked against an official page are marked **unverified** rather than guessed.
+
+> **Read this first.** Before publishing the catalog (M3-2), every row that
+> carried a deadline was re-checked against its live official page instead of
+> trusting the 2026-12-13 draft. Four conclusions below are superseded — see
+> **Corrections from the M3-2 re-verification**. Where this draft and
+> `data/scholarships.seed.json` disagree, the seed file is the published truth.
 
 ## Verification legend
 
@@ -19,6 +27,31 @@ Method: direct WebFetch of official provider sites plus a prior competitor scan.
 - Some official pages are JavaScript-only (GKS notice board) or bot-protected (`rs.gov.ru`), so detail could not be extracted even though the domain is official.
 - Official pages sometimes show a past cycle (e.g., Stipendium Hungaricum's apply page still lists a January 2026 date). Where the cycle is ambiguous, it is flagged.
 
+## Corrections from the M3-2 re-verification (2026-12-23)
+
+Each row below was re-checked against its live official page on 2026-12-23 before
+being published. The published values live in `data/scholarships.seed.json` and
+`data/scholarship-details.seed.json`.
+
+| Row | This draft said | Re-verified | Evidence |
+|---|---|---|---|
+| `stipendium-hungaricum` | 2026-01-15, with a cycle caveat | **`open`, deadline 2027-02-01** | The whole `stipendiumhungaricum.hu` domain now redirects to `https://apply.stipendiumhungaricum.hu`, whose homepage announces "Application Deadline Extended to 1 February 2027" for the 2027/2028 academic year (posted 22 Dec 2026), 2 p.m. CET. The old `/apply/` path returns **404**. |
+| `turkiye-burslari` | Jan 10 – Feb 20, year not stated | **`closed`, deadline 2026-02-20** | Those calendar dates belong to the 2026 cycle, which has passed; no 2027 cycle is published yet, so the honest state is `closed` with the last published deadline. |
+| `gks-undergraduate` | deadline unknown | **`closed`, deadline 2026-09-30** | The official 2027 GKS-U guideline PDF states "Application Period: September 15, 2026 (Tue.), 11:00 – September 30, 2026 (Wed.), 18:00". That cycle has passed. |
+| `manaaki-new-zealand` | deadline unknown (partial) | **`open`, deadline 2027-03-31** | The official page states the 2027 tertiary intake "will open on 1 March 2027 and close on 31 March 2027". |
+| `australia-awards` | opens 1 Feb 2027, closes 28 Apr 2027 | **`open`, deadline 2027-04-28** (unchanged) | Re-checked; still the current cycle for study commencing in Australia in 2028. |
+
+Two consequences worth recording:
+
+- **The Stipendium Hungaricum scraper target is dead.** The adapter's `BaseURL()`
+  is `https://stipendiumhungaricum.hu/apply/`, which now returns 404, and the
+  portal's call documents are served as PDFs rather than HTML. The adapter needs
+  a rewrite for the DreamApply portal; it is scheduled for M3-3. Until then the
+  source will scrape-fail and page the admins.
+- **Deadlines are a snapshot, not a property.** Three of the four corrections
+  above are the same schemes whose cycle rolled over. `verified_at` records when
+  a human last checked; it is not a guarantee that the date is still current.
+
 ## Seed-data baseline
 
 All 18 seed rows shipped with `deadline_at: null`, `url: null`, `source_name: null`. The seed `_note` says these "need product research (deadline, URL, benefits)" and that status is `draft` until verified. This doc fills what could be verified and records what remains unknown. **No seed row is launch-ready on deadline alone**: only 5 of 18 have a deadline that is verified or close to verified (Stipendium Hungaricum, Türkiye Burslari, Australia Awards, Qatar University, Manaaki NZ partial). The rest are unknown.
@@ -27,11 +60,11 @@ All 18 seed rows shipped with `deadline_at: null`, `url: null`, `source_name: nu
 
 | # | Slug | Official source | Deadline | Verification |
 |---|------|-----------------|----------|--------------|
-| 1 | `gks-undergraduate` | https://www.studyinkorea.go.kr/ (notice board `/ko/notice/scholarshipsList.do?boardSort=3`) | Unknown (2027 notices posted 2026-09-09 / 2026-09-23) | Partial |
+| 1 | `gks-undergraduate` | https://www.studyinkorea.go.kr/ (2027 GKS-U guideline PDF) | **2026-09-30** (2027 cycle closed) | Verified |
 | 2 | `rgs-rusia` | https://education-in-russia.com/ ; https://rs.gov.ru/en/ | Unknown | Unverified |
-| 3 | `stipendium-hungaricum` | https://stipendiumhungaricum.hu/apply/ | 2026-01-15 (cycle caveat) | Verified (caveat) |
+| 3 | `stipendium-hungaricum` | https://apply.stipendiumhungaricum.hu (portal) | **2027-02-01** (2027/28 call, extended) | Verified |
 | 4 | `brunei-dgss` | https://www.moe.gov.bn/ ; 2027/2028 notice post (2026-10-17) | Unknown | Partial |
-| 5 | `turkiye-burslari` | https://www.turkiyeburslari.gov.tr/calendar | Jan 10 – Feb 20 (year not stated) | Verified |
+| 5 | `turkiye-burslari` | https://www.turkiyeburslari.gov.tr/calendar | **2026-02-20** (2026 cycle closed) | Verified |
 | 6 | `taiwan-scholarship` | https://english.moe.gov.tw/cp-24-16833-23C09-1.html | Unknown (varies by ROC mission) | Partial |
 | 7 | `gks-graduate` | https://www.studyinkorea.go.kr/ | Unknown (no 2027 GKS-G notice found) | Partial |
 | 8 | `uzbekistan-campus` | None found | Unknown | Unverified |
@@ -39,7 +72,7 @@ All 18 seed rows shipped with `deadline_at: null`, `url: null`, `source_name: nu
 | 10 | `azerbaijan-heydar-aliyev` | https://www.edu.gov.az/en ; https://heydar-aliyev-foundation.org/en | Unknown | Unverified |
 | 11 | `australia-awards` | https://australiaawardsindonesia.org/content/31/12/important-dates | 1 Feb 2027 – 28 Apr 2027, 11:00 WIB | Verified |
 | 12 | `qatar-university` | https://www.qu.edu.qa/ar/students/admission/scholarships | 11 Oct 2026 – 11 Nov 2026 (Spring 2027) | Verified |
-| 13 | `manaaki-new-zealand` | https://www.nzscholarships.govt.nz/ | Unknown (tertiary applications closed on site) | Partial |
+| 13 | `manaaki-new-zealand` | https://www.nzscholarships.govt.nz/international-tertiary-students/ | **2027-03-31** (2027 tertiary intake) | Verified |
 | 14 | `kazakhstan-government` | https://bolashak.gov.kz/ ; https://www.gov.kz/memleket/entities/mon | Unknown | Unverified |
 | 15 | `malaysia-mis-abukhary` | https://www.mohe.gov.my/en/services/scholarships ; https://biasiswa.mohe.gov.my/INTER/ | MIS 2026/2027 closed; next cycle unknown | Partial |
 | 16 | `study-in-iraq` | https://mohesr.gov.iq/ ; https://studyiniraq.scrdiraq.gov.iq/En | Unknown | Unverified |
@@ -229,11 +262,19 @@ All 18 seed rows shipped with `deadline_at: null`, `url: null`, `source_name: nu
 
 ## Verification tally
 
+As of the 2026-12-13 draft:
+
 - **Verified (deadline + source):** 4 — Stipendium Hungaricum (cycle caveat), Türkiye Burslari (year caveat), Australia Awards, Qatar University.
 - **Partial (source confirmed, deadline unknown):** 6 — GKS-U, Brunei DGSS, Taiwan, GKS-G, Manaaki NZ, Malaysia MIS.
 - **Unverified:** 8 — RGS Russia, Uzbekistan Campus, Romania MFA, Azerbaijan Heydar Aliyev, Kazakhstan, Study in Iraq, Romania ARICE, World in Serbia.
 - **Total with an official URL recorded:** 16 of 18 (all except `uzbekistan-campus` and `azerbaijan-heydar-aliyev`, where only a ministry/Foundation homepage with no program page was found).
 - **Total with a verified official URL and a usable deadline:** 4 of 18 (Stipendium Hungaricum, Türkiye Burslari, Australia Awards, Qatar University).
+
+After the M3-2 re-verification and the catalog's growth to 33 rows, the published
+state is: **13 rows carry a deadline, 25 carry an official URL, 22 carry a
+`verified_at`; 9 are `open`, 4 `closed`, 20 `draft`.** The remaining 8 draft rows
+carry no URL because no official page could be reached for them — they stay
+`draft` rather than being given a homepage or non-official URL.
 
 ## What remains unknown
 

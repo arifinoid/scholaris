@@ -1,6 +1,7 @@
 package feature_test
 
 import (
+	"strings"
 	"testing"
 
 	"go.laravel.com/model"
@@ -48,6 +49,69 @@ func TestSeedingRekeysALegacySource(t *testing.T) {
 
 	if sources[0].ScraperKey != "stipendium-hungaricum" {
 		t.Fatalf("expected the adapter key to replace the legacy one, got %q", sources[0].ScraperKey)
+	}
+}
+
+// TestTheSeedCatalogReachesTheLaunchTarget pins the M3 launch criterion: the
+// published catalog must carry at least 30 scholarships. A catalog that shrinks
+// below the target silently would leave the milestone unmet.
+func TestTheSeedCatalogReachesTheLaunchTarget(t *testing.T) {
+	client := tests.New(t)
+	client.Seed("scholarships")
+
+	rows, err := model.Query[models.Scholarship]().Get(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if len(rows) < 30 {
+		t.Fatalf("expected the seed catalog to carry at least 30 scholarships, got %d", len(rows))
+	}
+}
+
+// TestPublishedSeedRowsAreComplete pins what "published" means: a row may only
+// carry the open status when its deadline, its official URL and its verification
+// are all recorded, and every seeded row must be attached to a source.
+func TestPublishedSeedRowsAreComplete(t *testing.T) {
+	client := tests.New(t)
+	client.Seed("scholarships")
+
+	rows, err := model.Query[models.Scholarship]().Get(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	published := 0
+
+	for _, row := range rows {
+		if row.SourceID == nil {
+			t.Errorf("%s: seeded row is not attached to a source", row.Slug)
+		}
+
+		if row.Status == models.ScholarshipDraft {
+			continue
+		}
+
+		if row.URL == nil || strings.TrimSpace(*row.URL) == "" {
+			t.Errorf("%s: %s without an official URL", row.Slug, row.Status)
+		}
+		if row.VerifiedAt == nil {
+			t.Errorf("%s: %s without a verification timestamp", row.Slug, row.Status)
+		}
+
+		if row.Status == models.ScholarshipOpen || row.Status == models.ScholarshipClosed {
+			if row.DeadlineAt == nil {
+				t.Errorf("%s: %s without a deadline", row.Slug, row.Status)
+			}
+		}
+
+		if row.Status == models.ScholarshipOpen {
+			published++
+		}
+	}
+
+	if published == 0 {
+		t.Fatalf("expected the seed to publish at least one verified scholarship, got none")
 	}
 }
 
