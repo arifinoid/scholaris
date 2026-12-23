@@ -5,8 +5,8 @@ import (
 )
 
 // sources creates one Source row per distinct source in the seed catalog.
-// It is safe to run repeatedly: rows are matched by scraper_key, and a URL an
-// admin already entered is never overwritten.
+// It is safe to run repeatedly: rows are matched by provider name, same-name
+// orphans are merged, and a URL an admin already entered is never overwritten.
 func sources(ctx context.Context) error {
 	records, err := loadSeed()
 	if err != nil {

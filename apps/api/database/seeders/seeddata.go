@@ -226,51 +226,109 @@ func sourceInterval(name string) int {
 	return 0
 }
 
-// findOrCreateSource loads a seed source by its scraper_key, creating it on
-// first seed. A URL an admin already entered is never overwritten.
+// findOrCreateSource loads a seed source by its provider name, creating it on
+// first seed. The name is the identity, not the scraper_key: the key is derived
+// from the name and changes when a provider gains an adapter, so matching on the
+// key alone strands the previous row as a second source that no adapter can
+// scrape. A URL an admin already entered is never overwritten.
 func findOrCreateSource(ctx context.Context, name, country string) (models.Source, error) {
 	key := sourceScraperKey(name)
 
-	source, err := model.Query[models.Source]().WhereEq("scraper_key", key).First(ctx)
-	if err == nil {
-		values := db.Values{}
+	matches, err := model.Query[models.Source]().WhereEq("name", name).Get(ctx)
+	if err != nil {
+		return models.Source{}, err
+	}
 
-		if source.URL == "" {
-			if url := sourceURL(name); url != "" {
-				values["url"] = url
-			}
+	var source models.Source
+
+	if len(matches) == 0 {
+		// No row carries this provider name. Fall back to the key so a source an
+		// admin renamed is matched rather than duplicated.
+		source, err = model.Query[models.Source]().WhereEq("scraper_key", key).First(ctx)
+		if err == nil {
+			return fillSource(ctx, source, name)
 		}
-		if source.ScrapeIntervalMinutes == 0 {
-			if interval := sourceInterval(name); interval != 0 {
-				values["scrape_interval_minutes"] = interval
-			}
+		if !db.IsNotFound(err) {
+			return models.Source{}, err
 		}
 
-		if len(values) > 0 {
-			if err := model.Update(ctx, &source, values); err != nil {
-				return models.Source{}, err
-			}
+		source = models.Source{
+			Name:                  name,
+			URL:                   sourceURL(name),
+			Country:               country,
+			ScraperKey:            key,
+			HealthStatus:          models.HealthUnknown,
+			ScrapeIntervalMinutes: sourceInterval(name),
+			IsActive:              true,
+		}
+
+		if err := model.Create(ctx, &source); err != nil {
+			return models.Source{}, err
 		}
 
 		return source, nil
 	}
 
-	if !db.IsNotFound(err) {
+	// Prefer the row that already carries the canonical key, so an orphan left
+	// behind by an older key is the one that goes.
+	source = matches[0]
+	for _, candidate := range matches {
+		if candidate.ScraperKey == key {
+			source = candidate
+			break
+		}
+	}
+
+	source, err = fillSource(ctx, source, name)
+	if err != nil {
 		return models.Source{}, err
 	}
 
-	source = models.Source{
-		Name:                  name,
-		URL:                   sourceURL(name),
-		Country:               country,
-		ScraperKey:            key,
-		HealthStatus:          models.HealthUnknown,
-		ScrapeIntervalMinutes: sourceInterval(name),
-		IsActive:              true,
+	// Reassign the orphans' scholarships before deleting them, so merging a stale
+	// key into its replacement never leaves a scholarship unsourced.
+	for _, stale := range matches {
+		if stale.ID == source.ID {
+			continue
+		}
+
+		if _, err := model.Query[models.Scholarship]().WhereEq("source_id", stale.ID).
+			Update(ctx, db.Values{"source_id": source.ID}); err != nil {
+			return models.Source{}, err
+		}
+
+		if _, err := model.Query[models.Source]().WhereEq("id", stale.ID).Delete(ctx); err != nil {
+			return models.Source{}, err
+		}
 	}
 
-	if err := model.Create(ctx, &source); err != nil {
-		return models.Source{}, err
+	return source, nil
+}
+
+// fillSource adopts the derived scraper key for a seed source and fills the URL
+// and scrape interval the seed knows about, leaving an admin's values alone.
+func fillSource(ctx context.Context, source models.Source, name string) (models.Source, error) {
+	key := sourceScraperKey(name)
+
+	values := db.Values{}
+
+	if source.ScraperKey != key {
+		values["scraper_key"] = key
+	}
+	if source.URL == "" {
+		if url := sourceURL(name); url != "" {
+			values["url"] = url
+		}
+	}
+	if source.ScrapeIntervalMinutes == 0 {
+		if interval := sourceInterval(name); interval != 0 {
+			values["scrape_interval_minutes"] = interval
+		}
+	}
+
+	if len(values) > 0 {
+		if err := model.Update(ctx, &source, values); err != nil {
+			return models.Source{}, err
+		}
 	}
 
 	return source, nil
