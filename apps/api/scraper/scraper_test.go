@@ -19,7 +19,7 @@ import (
 	"app/tests"
 )
 
-const stipendiumURL = "https://stipendiumhungaricum.hu/apply/"
+const stipendiumURL = "https://apply.stipendiumhungaricum.hu/"
 
 // stubStipendium serves the saved Stipendium Hungaricum fixture.
 func stubStipendium(t *testing.T, client *laraveltest.Client, answer httpclienttest.Answer) {
@@ -196,7 +196,7 @@ func TestRunCreatesUpdatesSkipsAndProtectsVerifiedRows(t *testing.T) {
 	}
 
 	updated := scholarshipsOf(t, ctx, source.ID)
-	if updated[0].Name != "Stipendium Hungaricum – BA/BSC" {
+	if updated[0].Name != "Stipendium Hungaricum – BA/BSc" {
 		t.Fatalf("changed row name = %q, want the scraped value", updated[0].Name)
 	}
 	if updated[0].Status != models.ScholarshipDraft {
@@ -297,6 +297,44 @@ func TestRunFlagsRowsTheRunDidNotTouch(t *testing.T) {
 	}
 }
 
+// TestRunDoesNotFlagAVerifiedRow pins that a verified row is human-owned: the
+// scraper neither overwrites it nor flags it stale. The catalog publishes one
+// verified row per provider while the adapter emits one row per degree level, so
+// a run that cannot see the catalog row would flag it on every run and teach
+// admins to ignore the flag.
+func TestRunDoesNotFlagAVerifiedRow(t *testing.T) {
+	client := tests.New(t)
+	client.FreezeSecond()
+
+	stubStipendium(t, client, httpclienttest.Text(stipendiumFixture(t)))
+
+	ctx := client.Context()
+	source := createSource(t, ctx, "stipendium-hungaricum")
+
+	verified := createScholarshipRow(t, ctx, source.ID, "verified-catalog-row", nil)
+	if err := model.Update(ctx, &verified, db.Values{"verified_at": client.Now()}); err != nil {
+		t.Fatal(err)
+	}
+
+	run, err := scraper.Run(ctx, source)
+	if err != nil {
+		t.Fatalf("run: %v", err)
+	}
+
+	if run.Meta.V.StaleCount != 0 {
+		t.Fatalf("stale_count = %d, want 0", run.Meta.V.StaleCount)
+	}
+
+	row, err := model.Find[models.Scholarship](ctx, verified.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if row.StaleFlag {
+		t.Error("a verified row was flagged stale by a run that cannot see it")
+	}
+}
+
 // TestRunMarksTheSourceDownAndNotifiesEveryAdminOnFetchFailure checks the
 // failure path and the admin notification.
 func TestRunMarksTheSourceDownAndNotifiesEveryAdminOnFetchFailure(t *testing.T) {
@@ -357,7 +395,14 @@ func TestSanityFailureSkipsWritesAndDegradesTheSource(t *testing.T) {
 
 	scraperAdmins(t, client, 1)
 
-	stubStipendium(t, client, httpclienttest.Text("<html><body><p>nothing to parse</p></body></html>"))
+	// The deadline still reads, but the call links are gone, so the adapter
+	// parses and then fails its own sanity check.
+	stubStipendium(t, client, httpclienttest.Text(`<html><body>
+		<div class="ui card"><div class="content">
+			<a href="/news/new/1-deadline" class="header">Application deadline extended to 1 February 2027</a>
+			<div class="meta">22 Dec 2026</div>
+		</div></div>
+	</body></html>`))
 
 	ctx := client.Context()
 	source := createSource(t, ctx, "stipendium-hungaricum")

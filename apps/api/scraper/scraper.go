@@ -266,10 +266,14 @@ func scholarshipDiffers(row *models.Scholarship, item sources.Item) bool {
 
 // markStale flags every row of the source that the run did not touch. The
 // contract's second rule (an expired deadline that the run missed) is a subset
-// of this one, so the single condition covers both.
+// of this one, so the single condition covers both. A verified row is exempt: it
+// is human-owned, and the catalog publishes one verified row per provider while
+// a run emits one row per degree level, so a run that cannot see the catalog row
+// would flag it on every run.
 func markStale(ctx context.Context, sourceID int64, touched time.Time) (int64, error) {
 	return db.Table("scholarships").
 		WhereEq("source_id", sourceID).
+		WhereNull("verified_at").
 		WhereGroup(func(q *db.Query) *db.Query {
 			q = q.WhereNull("last_scraped_at")
 			q = q.OrWhereLt("last_scraped_at", touched)

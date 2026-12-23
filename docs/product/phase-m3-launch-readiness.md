@@ -1,6 +1,6 @@
 # M3 — public launch readiness
 
-Version 0.3 · 2026-12-23 · Status: M3-1 and M3-2 verified, M3-3 next
+Version 0.4 · 2026-12-23 · Status: M3-1 and M3-2 verified, dead adapter repaired, M3-3 next
 Parent: `ROADMAP.md` milestone **M3 Public launch** — *"Scrape 10+ sources,
 push, web, 30+ scholarships"*.
 
@@ -240,18 +240,58 @@ both return `2027-02-01` / `https://apply.stipendiumhungaricum.hu`.
 | `gofmt -l .` | clean |
 | `go build ./...` | OK |
 | `go vet ./...` | OK |
-| `go test -count=1 ./...` | **145 passed in 28 packages** (was 144; +1 consistency test) |
+| `go test -count=1 ./...` | **147 passed in 28 packages** (was 145; +1 consistency test, +1 verified-row stale test) |
 | `golangci-lint run` | No issues found |
+
+### M3-2.1 — the dead adapter repaired
+
+The follow-up above was not deferred: it was a live defect that would page the
+admins on the next scheduled run, so it was fixed in the same increment.
+
+`stipendiumhungaricum.hu` redirects to `https://apply.stipendiumhungaricum.hu/`,
+a DreamApply portal. The call documents are served as `application/pdf`, so the
+adapter was rewritten around what the portal does publish: the deadline appears
+in a news card on the front page, and the two "Call for Applications" nav links
+(`BA/BSc, MA/MSc` and `Doctoral`) name the programmes. `BaseURL()` now returns
+the portal, the deadline is parsed from the newest card whose title speaks of a
+deadline, and each degree level becomes an item because one deadline covers all
+three. A page with no readable deadline is a **hard error**, not a nil write —
+a nil scraped deadline would erase a value an admin verified.
+
+`adapterSources["Hungarian Government"].URL` was changed to match, so a fresh
+seed no longer writes the dead path.
+
+Reading the saved portal page properly — rather than only running the tests —
+then found that **four** news cards carry "deadline" in the title, three of them
+reminders about uploading a medical certificate (one dated 8 May 2023). The
+parser took the first match, which was right only because the feed happens to be
+newest-first. It now prefers a title that also names the application and takes
+the latest date among those, so the answer does not depend on feed order; a test
+places the medical-certificate reminder ahead of the application post
+(`2023-05-08` before the fix, `2027-02-01` after).
+
+Verified against the live portal as `ScholarisBot/1.0`, not only against a
+fixture: `POST /api/v1/admin/sources/19/run` → 202, the worker ran
+`jobs.ScrapeSource` in 600 ms, the run recorded `success, fetched 3, updated 3`,
+the source went `healthy`, and rows 19–21 carry `2027-02-01` /
+`https://apply.stipendiumhungaricum.hu/`.
+
+**A second defect surfaced from that run.** `markStale` flagged the published
+catalog row of the source (`stale_count: 1`). The catalog publishes one verified
+row per provider, while the adapter emits one row per degree level, so the run
+could never "touch" the row it could not see and flagged it on every run.
+Verified rows are human-owned, so `markStale` now exempts them; the fix has a
+red-first test (`TestRunDoesNotFlagAVerifiedRow`). Re-ran the live scrape:
+`stale_count` is now 0 and row 3 keeps `stale_flag = false` with its verified
+deadline and URL intact.
 
 ### Follow-ups from M3-2
 
-1. **The Stipendium Hungaricum adapter is dead (high).** `BaseURL()` is
-   `https://stipendiumhungaricum.hu/apply/`, which now returns 404, and the
-   portal serves its call documents as PDFs. The next scheduled scrape will
-   fail, mark the source `down` and notify the admins. A correct fix means
-   rewriting the adapter for the DreamApply portal, which is M3-3 work. The same
-   stale path is also the source row's `url`, set from
-   `adapterSources["Hungarian Government"].URL`.
+1. ~~**The Stipendium Hungaricum adapter is dead (high).**~~ **Fixed 2026-12-23**
+   (see the M3-2.1 section below). Remaining follow-up from the same area: the
+   deadline is parsed from a news post's prose. Reading the portal's call PDFs
+   would make it structural, and that needs a PDF dependency, so it stays out of
+   this increment.
 2. **Eight catalog rows have no official URL** because their domains are
    unreachable or publish nothing (carried from the research).
 3. **`verified_at` is a point-in-time claim.** Three of the four corrections
