@@ -57,6 +57,41 @@ func TestStipendiumHungaricumParsesFixture(t *testing.T) {
 	})
 }
 
+// TestStipendiumHungaricumIgnoresUnrelatedDeadlinePosts pins the selection. The
+// portal's news feed carries several posts with "deadline" in the title — a
+// reminder about uploading a medical certificate, for instance — so the adapter
+// must follow the application deadline rather than whichever matching post
+// happens to come first. The unrelated post is deliberately placed first and
+// carries a later-looking but wrong date.
+func TestStipendiumHungaricumIgnoresUnrelatedDeadlinePosts(t *testing.T) {
+	page := []byte(`<html><body>
+		<a href="/contents/content/19-call-applications---doctoral">Call for Applications - Doctoral</a>
+		<div class="ui card"><div class="content">
+			<a href="/news/new/108-medical-certificate" class="header">Reminder: Submission deadline for Mandatory Medical Certificate is approaching</a>
+			<div class="meta">29 Mar 2023</div>
+			<div class="description">The deadline to upload the certificate is 8 May 2023.</div>
+		</div></div>
+		<div class="ui card"><div class="content">
+			<a href="/news/new/142-application-deadline-extended" class="header">Application Deadline Extended to 1 February 2027</a>
+			<div class="meta">22 Dec 2026</div>
+			<div class="description">The application deadline for the 2027/2028 academic year has been extended to 1 February 2027.</div>
+		</div></div>
+	</body></html>`)
+
+	items, err := sources.StipendiumHungaricum{}.Parse(page)
+	if err != nil {
+		t.Fatalf("parse: %v", err)
+	}
+	if len(items) != 1 {
+		t.Fatalf("items = %d, want 1", len(items))
+	}
+
+	want := time.Date(2027, time.February, 1, 0, 0, 0, 0, time.UTC)
+	if !items[0].DeadlineAt.Equal(want) {
+		t.Fatalf("deadline = %s, want the application deadline %s", items[0].DeadlineAt, want)
+	}
+}
+
 // TestStipendiumHungaricumFailsLoudlyWithoutADeadline pins the failure mode: the
 // portal publishes the deadline as free text, so a page that carries no readable
 // deadline must be an error rather than a run that silently writes a nil

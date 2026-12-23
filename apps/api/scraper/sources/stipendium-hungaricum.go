@@ -65,24 +65,49 @@ func (a StipendiumHungaricum) Parse(data []byte) ([]Item, error) {
 func (StipendiumHungaricum) Sanity(items []Item) error { return RequireItems(items) }
 
 // deadline returns the application deadline from the portal's news feed. The
-// provider announces the deadline as a post, the feed is newest-first, and the
-// first post whose title speaks of a deadline carries the current date. A page
-// with no readable deadline is an error: writing a nil deadline would erase a
-// value an admin verified.
+// feed carries several posts with "deadline" in the title — reminders about
+// uploading a medical certificate, for instance — so a title that also names the
+// application is preferred, and among those the latest date wins because the
+// provider announces extensions rather than repeating the same date. A page with
+// no readable deadline is an error: writing a nil deadline would erase a value
+// an admin verified.
 func deadline(doc *html.Node) (*time.Time, error) {
+	var application, any *time.Time
+
 	for _, card := range FindAll(doc, "div", "card") {
 		header := First(card, "a", "header")
 		if header == nil || !strings.Contains(strings.ToLower(Text(header)), "deadline") {
 			continue
 		}
 
-		text := Text(header) + " " + Text(First(card, "div", "description"))
-		if found := writtenDate(text); found != nil {
-			return found, nil
+		found := writtenDate(Text(header) + " " + Text(First(card, "div", "description")))
+		if found == nil {
+			continue
+		}
+
+		any = latest(any, found)
+		if strings.Contains(strings.ToLower(Text(header)), "application") {
+			application = latest(application, found)
 		}
 	}
 
+	if application != nil {
+		return application, nil
+	}
+	if any != nil {
+		return any, nil
+	}
+
 	return nil, fmt.Errorf("scraper: the Stipendium Hungaricum portal publishes no readable application deadline")
+}
+
+// latest returns the later of two dates, treating nil as absent.
+func latest(current, candidate *time.Time) *time.Time {
+	if current == nil || candidate.After(*current) {
+		return candidate
+	}
+
+	return current
 }
 
 // callLabels returns the programme labels from the portal's "Call for
