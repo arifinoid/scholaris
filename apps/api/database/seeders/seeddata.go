@@ -194,7 +194,7 @@ type adapterSource struct {
 // adapterSources maps a seed provider to its adapter. The key is the
 // scraper_key the adapters register under, so a seeded source is scrapable.
 var adapterSources = map[string]adapterSource{
-	"Hungarian Government":      {Key: "stipendium-hungaricum", URL: "https://stipendiumhungaricum.hu/apply/", Interval: 1440},
+	"Hungarian Government":      {Key: "stipendium-hungaricum", URL: "https://apply.stipendiumhungaricum.hu/", Interval: 1440},
 	"DFAT Australia":            {Key: "australia-awards", URL: "https://www.dfat.gov.au/people-to-people/australia-awards/australia-awards-scholarships", Interval: 1440},
 	"NIIED / Korean Government": {Key: "study-in-korea", URL: "https://www.studyinkorea.go.kr/ko/plan/scholarship.do", Interval: 1440},
 	"YTB / TDV / Ibn Haldun":    {Key: "turkiye-burslari", URL: "https://www.turkiyeburslari.gov.tr/fulltimeprograms", Interval: 60},

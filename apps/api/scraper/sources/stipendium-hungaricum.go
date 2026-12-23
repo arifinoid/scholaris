@@ -2,7 +2,9 @@ package sources
 
 import (
 	"context"
+	"fmt"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -11,15 +13,17 @@ import (
 	"app/models"
 )
 
-// StipendiumHungaricum scrapes the Stipendium Hungaricum apply page. The page
-// names one call for applications per degree level and lists the application
-// timeline, so each level becomes an item sharing the same deadline.
+// StipendiumHungaricum scrapes the Stipendium Hungaricum application portal.
+// The provider moved to a DreamApply portal: the call documents are served as
+// PDFs and the application deadline is published as a news post on the front
+// page, so the deadline is read from there. Every degree level shares one
+// deadline, so each level becomes an item.
 type StipendiumHungaricum struct{}
 
 func (StipendiumHungaricum) Key() string { return "stipendium-hungaricum" }
 
 func (StipendiumHungaricum) BaseURL() string {
-	return "https://stipendiumhungaricum.hu/apply/"
+	return "https://apply.stipendiumhungaricum.hu/"
 }
 
 func (a StipendiumHungaricum) Fetch(ctx context.Context) ([]Item, error) {
@@ -32,10 +36,15 @@ func (a StipendiumHungaricum) Parse(data []byte) ([]Item, error) {
 		return nil, err
 	}
 
-	deadline := firstTimelineDate(doc)
+	deadline, err := deadline(doc)
+	if err != nil {
+		return nil, err
+	}
 
-	items := make([]Item, 0)
-	for _, label := range callLabels(doc) {
+	labels := callLabels(doc)
+
+	items := make([]Item, 0, len(labels))
+	for _, label := range labels {
 		items = append(items, Item{
 			ExternalID: Slugify(label),
 			Name:       "Stipendium Hungaricum – " + label,
@@ -55,24 +64,47 @@ func (a StipendiumHungaricum) Parse(data []byte) ([]Item, error) {
 
 func (StipendiumHungaricum) Sanity(items []Item) error { return RequireItems(items) }
 
-// callLabels returns the programme labels from the "CALL FOR APPLICATIONS"
-// buttons, split so that a combined BA/MA call yields one label per level.
+// deadline returns the application deadline from the portal's news feed. The
+// provider announces the deadline as a post, the feed is newest-first, and the
+// first post whose title speaks of a deadline carries the current date. A page
+// with no readable deadline is an error: writing a nil deadline would erase a
+// value an admin verified.
+func deadline(doc *html.Node) (*time.Time, error) {
+	for _, card := range FindAll(doc, "div", "card") {
+		header := First(card, "a", "header")
+		if header == nil || !strings.Contains(strings.ToLower(Text(header)), "deadline") {
+			continue
+		}
+
+		text := Text(header) + " " + Text(First(card, "div", "description"))
+		if found := writtenDate(text); found != nil {
+			return found, nil
+		}
+	}
+
+	return nil, fmt.Errorf("scraper: the Stipendium Hungaricum portal publishes no readable application deadline")
+}
+
+// callLabels returns the programme labels from the portal's "Call for
+// Applications" links, split so a combined BA/MA call yields one label per level.
 func callLabels(doc *html.Node) []string {
 	var labels []string
 	seen := map[string]bool{}
 
-	for _, strong := range FindAll(doc, "strong", "") {
-		text := Text(strong)
-		if !strings.HasPrefix(text, "CALL FOR APPLICATIONS") {
+	for _, link := range FindAll(doc, "a", "") {
+		href, _ := Attr(link, "href")
+		if !strings.Contains(href, "/contents/content/") {
 			continue
 		}
 
-		_, after, found := strings.Cut(text, "–")
+		text := Text(link)
+		if !strings.HasPrefix(text, "Call for Applications") {
+			continue
+		}
+
+		after, found := cutCallLabel(text)
 		if !found {
-			_, after, found = strings.Cut(text, "-")
-			if !found {
-				continue
-			}
+			continue
 		}
 
 		for _, label := range strings.Split(after, ",") {
@@ -89,37 +121,65 @@ func callLabels(doc *html.Node) []string {
 	return labels
 }
 
-// firstTimelineDate returns the first ISO date in the application timeline,
-// which is the deadline for submitting an application.
-func firstTimelineDate(doc *html.Node) *time.Time {
-	datePattern := regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`)
-
-	for _, paragraph := range FindAll(doc, "p", "") {
-		text := Text(paragraph)
-		if !datePattern.MatchString(text) {
-			continue
+// cutCallLabel drops the "Call for Applications" prefix, tolerating a hyphen or
+// an en dash as the separator.
+func cutCallLabel(text string) (string, bool) {
+	for _, separator := range []string{"-", "–"} {
+		if _, after, found := strings.Cut(text, separator); found {
+			return strings.TrimSpace(after), true
 		}
-
-		parsed, err := time.Parse("2006-01-02", text)
-		if err != nil {
-			continue
-		}
-
-		utc := parsed.UTC()
-
-		return &utc
 	}
 
-	return nil
+	return "", false
 }
 
+// writtenDatePattern matches a date written as "1 February 2027", the form the
+// portal uses in its news posts.
+var writtenDatePattern = regexp.MustCompile(`(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})`)
+
+var months = map[string]time.Month{
+	"january": time.January, "february": time.February, "march": time.March,
+	"april": time.April, "may": time.May, "june": time.June,
+	"july": time.July, "august": time.August, "september": time.September,
+	"october": time.October, "november": time.November, "december": time.December,
+}
+
+// writtenDate parses the first "1 February 2027" style date in text.
+func writtenDate(text string) *time.Time {
+	match := writtenDatePattern.FindStringSubmatch(strings.ToLower(text))
+	if match == nil {
+		return nil
+	}
+
+	month, ok := months[match[2]]
+	if !ok {
+		return nil
+	}
+
+	day, err := strconv.Atoi(match[1])
+	if err != nil {
+		return nil
+	}
+
+	year, err := strconv.Atoi(match[3])
+	if err != nil {
+		return nil
+	}
+
+	utc := time.Date(year, month, day, 0, 0, 0, 0, time.UTC)
+
+	return &utc
+}
+
+// hungarianLevel maps a call label to a level. The match is case-insensitive
+// because the portal writes "Doctoral" while the call documents write "DOCTORAL".
 func hungarianLevel(label string) models.Level {
-	switch {
-	case strings.Contains(label, "BA"), strings.Contains(label, "BSC"):
+	switch upper := strings.ToUpper(label); {
+	case strings.Contains(upper, "BA"), strings.Contains(upper, "BSC"):
 		return models.LevelS1
-	case strings.Contains(label, "MA"), strings.Contains(label, "MSC"):
+	case strings.Contains(upper, "MA"), strings.Contains(upper, "MSC"):
 		return models.LevelS2
-	case strings.Contains(label, "DOCTOR"), strings.Contains(label, "PHD"):
+	case strings.Contains(upper, "DOCTOR"), strings.Contains(upper, "PHD"):
 		return models.LevelS3
 	default:
 		return models.LevelS1

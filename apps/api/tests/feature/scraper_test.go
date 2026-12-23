@@ -15,7 +15,7 @@ import (
 	"app/tests"
 )
 
-const stipendiumFixtureURL = "https://stipendiumhungaricum.hu/apply/"
+const stipendiumFixtureURL = "https://apply.stipendiumhungaricum.hu/"
 
 type scraperRunEnvelope struct {
 	Data struct {
