@@ -1,6 +1,6 @@
 # M3 — public launch readiness
 
-Version 0.1 · 2026-12-23 · Status: planned (ADR 0005 step 1)
+Version 0.2 · 2026-12-23 · Status: M3-1 verified, M3-2 next
 Parent: `ROADMAP.md` milestone **M3 Public launch** — *"Scrape 10+ sources,
 push, web, 30+ scholarships"*.
 
@@ -75,6 +75,81 @@ The point is to find real defects before building on top of them.
   real-HTML fixtures, matching `apps/api/scraper/sources/*_test.go`.
 - Run each for real and confirm rows land with a `Source` + timestamps.
 - Promote the source's `health_status` off `unknown` once a run succeeds.
+
+## M3-1 result — the loop, exercised for real (2026-12-23)
+
+Every claim below is a command that was run and its output read, not an agent
+report.
+
+**Migrations and schema.** `go run . migrate` from the previous schema applied
+`000022`–`000027`. Verified in Postgres: `push_tokens.token` is `text`,
+`push_tokens_user_id_token_unique` is a plain unique index (not a constraint),
+and the partial indexes `scrape_runs_pending_source_unique` and
+`correction_reports_pending_unique` exist.
+
+**A real scrape, end to end.** `POST /api/v1/admin/sources/19/run` (real HTTP,
+real bearer token) → `202` with a pending `scrape_runs` row →
+`queue:work --stop-when-empty` on the **database** queue → the `ScrapeSource` job
+ran in 1.42 s and fetched stipendiumhungaricum.hu.
+
+| Evidence | Value |
+|---|---|
+| `scrape_runs` | `status=success`, `fetched=3`, `created=3`, `duration_ms=1410`, `meta={"stale_count":1}` |
+| `sources` id 19 | `health_status` `unknown` → **`healthy`**, `last_scraped_at` set |
+| new rows | 3 scholarships carrying `source_id`, `external_id`, `url`, `deadline_at`, `last_scraped_at` |
+| the seeded row | `stale_flag=true` — the stale detector correctly retired a row the run did not see |
+
+`GET /api/v1/scholarships` returns 21 rows (18 seeded + 3 scraped), every one
+with a `source_id` and timestamps — QA gate §3 holds locally.
+
+**The web app in a real browser.** `apps/mobile/dist` served over HTTP, opened in
+Chromium (headless, driven by Playwright). The app renders ("Direktori
+Beasiswa"), loads the country filter from the API, registers
+`/service-worker.js` (`state: activated`), and `GET /api/v1/meta/push` returns
+`{"enabled":true,"public_key":…}`. `pushManager.subscribe` with that VAPID key
+is reached, then fails with **`AbortError: Registration failed - push service
+not available`** — headless Chromium has no FCM push service. A real
+subscription therefore cannot be created in this environment; the browser half
+of the push path stays covered by `__tests__/web-push.test.ts` (11 tests) and
+the server half by `push/web_test.go`.
+
+### Defects found, ranked
+
+1. **Fixed — reseeding left orphan `sources` rows (high).** `findOrCreateSource`
+   matched on `scraper_key` only, so when a provider gained an adapter the old
+   slug-keyed row became invisible and a second row was created. The orphan was
+   dispatched hourly, found no adapter, marked itself `down` and paged the
+   admins. Fixed by matching on the provider name, preferring the row that
+   already holds the adapter key, and merging same-name orphans (reassigning
+   their scholarships first). Commit `ec86186`; two new tests. Local DB went
+   21 → 17 sources, 0 orphans, all 18 seeded scholarship still linked.
+2. **The hourly dispatcher pages the admins for sources that have no scraper
+   (medium, open).** `DispatchScrapers` dispatches every active source that is
+   due, and `scraper.Run` reports "no adapter" as `HealthDown` plus an admin
+   notification. The seed activates all 17 sources while only 4 have adapters,
+   so a fresh deploy would record 13 failures and 13 admin notifications **every
+   hour**, and show 13 sources as "down" when the truthful state is "never
+   scraped". Not fixed here: M3-1 fixes blockers, and this needs a decision
+   (skip unadapted sources in the dispatcher vs. seed them inactive vs. a new
+   health state). See Follow-ups.
+3. **The documented production API URL contradicts the same-origin deploy
+   (medium, open).** `apps/mobile/.env` / `.env.example` tell the web build to
+   call `https://api.scholaris.example.com/api/v1`, but `deploy/nixos/scholaris.nix`
+   serves the web export and `/api/` on **one** host (ADR 0006), and
+   `APP_CORS_ORIGINS` defaults to the Expo dev origins. Following the example
+   would either call a host that does not exist or be blocked by CORS. Needs one
+   of: build the web app with the same origin, or add the `api.` vhost and an
+   explicit allowlist.
+
+### Follow-ups from M3-1
+
+- `push.Send` aborts the remaining recipients on the first web push error
+  (carried from PR #14).
+- `rule.Max(2000)` counts characters, not bytes (carried from PR #14).
+- `deploy/.env.example` still lacks `VAPID_SUBJECT` — the file is
+  permission-denied (carried from PR #14).
+- The browser half of web push has no automated coverage; a real subscription
+  needs a browser with a push service.
 
 ## Out of scope (declared, not silent)
 
