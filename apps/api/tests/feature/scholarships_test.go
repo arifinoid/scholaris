@@ -6,18 +6,25 @@ import (
 	"app/tests"
 )
 
+// The counts in this file mirror data/scholarships.seed.json; the seeder tests
+// pin the catalog's invariants, these pin the API's shape and paging.
 func TestTheSeedCatalogIsVisibleThroughTheAPI(t *testing.T) {
 	client := tests.New(t)
 	client.Seed("scholarships")
 
 	client.GetJSON("/api/v1/scholarships").
 		AssertOK().
-		AssertJSONPath("meta.total", 18).
+		AssertJSONPath("meta.total", 33).
 		AssertJSONCount("data", 15)
 
 	client.GetJSON("/api/v1/scholarships?page=2").
 		AssertOK().
-		AssertJSONPath("meta.total", 18).
+		AssertJSONPath("meta.total", 33).
+		AssertJSONCount("data", 15)
+
+	client.GetJSON("/api/v1/scholarships?page=3").
+		AssertOK().
+		AssertJSONPath("meta.total", 33).
 		AssertJSONCount("data", 3)
 }
 
@@ -55,8 +62,8 @@ func TestScholarshipsCanBeFilteredByLevelAndStatus(t *testing.T) {
 
 	client.GetJSON("/api/v1/scholarships?level=s1&status=draft").
 		AssertOK().
-		AssertJSONPath("meta.total", 12).
-		AssertJSONCount("data", 12)
+		AssertJSONPath("meta.total", 8).
+		AssertJSONCount("data", 8)
 }
 
 func TestScholarshipsCanBeSearched(t *testing.T) {
@@ -76,5 +83,11 @@ func TestScholarshipsArePaginated(t *testing.T) {
 		AssertOK().
 		AssertJSONPath("meta.current_page", 2).
 		AssertJSONPath("meta.per_page", 15).
+		AssertJSONPath("meta.last_page", 3).
+		AssertJSONCount("data", 15)
+
+	client.GetJSON("/api/v1/scholarships?page=3").
+		AssertOK().
+		AssertJSONPath("meta.current_page", 3).
 		AssertJSONCount("data", 3)
 }

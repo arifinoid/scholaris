@@ -27,6 +27,9 @@ type seedRecord struct {
 	DeadlineAt *time.Time `json:"deadline_at"`
 	URL        *string    `json:"url"`
 	SourceName *string    `json:"source_name"`
+	// VerifiedAt records when the row was last checked against its official
+	// source. A row may only be published with a verified deadline.
+	VerifiedAt *time.Time `json:"verified_at"`
 }
 
 type seedFile struct {

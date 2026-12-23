@@ -62,7 +62,7 @@ func TestAdminCanCreateShowUpdateVerifyAndStaleAScholarship(t *testing.T) {
 
 	client.GetJSON("/api/v1/admin/scholarships").
 		AssertOK().
-		AssertJSONPath("meta.total", 19)
+		AssertJSONPath("meta.total", 34)
 }
 
 func TestAdminScholarshipValidationRejectsAnInvalidPayload(t *testing.T) {
@@ -151,7 +151,7 @@ func TestAdminCanCreateAndUpdateSources(t *testing.T) {
 
 	client.GetJSON("/api/v1/admin/sources").
 		AssertOK().
-		AssertJSONCount("data", 18)
+		AssertJSONCount("data", 33)
 
 	client.PutJSON(fmt.Sprintf("/api/v1/admin/sources/%d", sourceID), map[string]any{
 		"health_status": "healthy",

@@ -1,6 +1,6 @@
 # M3 — public launch readiness
 
-Version 0.2 · 2026-12-23 · Status: M3-1 verified, M3-2 next
+Version 0.3 · 2026-12-23 · Status: M3-1 and M3-2 verified, M3-3 next
 Parent: `ROADMAP.md` milestone **M3 Public launch** — *"Scrape 10+ sources,
 push, web, 30+ scholarships"*.
 
@@ -15,7 +15,7 @@ the two remaining criteria are product depth, not code:
 | Push | ✅ Expo + VAPID web push (PR #14) | — |
 | Web | ✅ `react-native-web`, SEO, deep links | — |
 | Scrapers | **4 adapters** | 10+ |
-| Scholarships | **18 rows, all `draft`** | 30+ |
+| Scholarships | **33 rows — 9 `open`, 4 `closed`, 20 `draft`** (M3-2) | 30+ ✅ |
 
 Two facts make this the right next slice rather than Phase 6 growth:
 
@@ -123,15 +123,18 @@ the server half by `push/web_test.go`.
    already holds the adapter key, and merging same-name orphans (reassigning
    their scholarships first). Commit `ec86186`; two new tests. Local DB went
    21 → 17 sources, 0 orphans, all 18 seeded scholarship still linked.
-2. **The hourly dispatcher pages the admins for sources that have no scraper
-   (medium, open).** `DispatchScrapers` dispatches every active source that is
+2. **Fixed in M3-2 — the hourly dispatcher paged the admins for sources with no
+   scraper (medium).** `DispatchScrapers` dispatched every active source that was
    due, and `scraper.Run` reports "no adapter" as `HealthDown` plus an admin
    notification. The seed activates all 17 sources while only 4 have adapters,
    so a fresh deploy would record 13 failures and 13 admin notifications **every
    hour**, and show 13 sources as "down" when the truthful state is "never
-   scraped". Not fixed here: M3-1 fixes blockers, and this needs a decision
-   (skip unadapted sources in the dispatcher vs. seed them inactive vs. a new
-   health state). See Follow-ups.
+   scraped". Decision: the dispatcher skips sources with no registered adapter,
+   so they stay `unknown` until an adapter exists; the admin run-now action still
+   reports the missing adapter, because there the operator asked for it. Red
+   test first — `TestDispatchScrapersEnqueuesOnlyDueSources` now seeds an
+   `unadapted` source and asserts no job is pushed for it, using real adapter
+   keys for the other four.
 3. **The documented production API URL contradicts the same-origin deploy
    (medium, open).** `apps/mobile/.env` / `.env.example` tell the web build to
    call `https://api.scholaris.example.com/api/v1`, but `deploy/nixos/scholaris.nix`
@@ -150,6 +153,112 @@ the server half by `push/web_test.go`.
   permission-denied (carried from PR #14).
 - The browser half of web push has no automated coverage; a real subscription
   needs a browser with a push service.
+
+## M3-2 result — the catalog is published (2026-12-23)
+
+### What shipped
+
+`data/scholarships.seed.json` grew from 18 to **33 rows**, and
+`data/scholarship-details.seed.json` was reconciled with it. The published state,
+read back from Postgres after `go run . db:seed`:
+
+| Measure | Value |
+|---|---|
+| Rows | 33 |
+| Status | 9 `open`, 4 `closed`, 20 `draft` |
+| Carry a deadline | 13 (every `open` and `closed` row) |
+| Carry an official URL | 25 |
+| Carry a `verified_at` | 22 |
+| Distinct providers / countries | 32 / 31 |
+| Levels | 12 `s1`, 19 `s2`, 2 `s3` |
+
+Through the API the dev database reports `meta.total = 36` (33 seeded + the 3
+rows the M3-1 real scrape landed), `open = 9`, `closed = 4`, `draft = 23`. All 9
+`open` rows carry a deadline after today, a URL and a `verified_at`; a query over
+the whole catalog found **0 published rows that are incomplete**.
+
+**The status rule applied.** `open` = an official page was reached and its
+published deadline is still in the future; `closed` = an official page was
+reached and its published deadline has passed; `draft` = everything else. A URL
+is recorded only when the lead reached an official page, and a deadline only when
+that page publishes one. The plan's instruction — "set `status: open` only where
+the deadline is verified against an official page and is a current cycle" — was
+followed exactly. The `announced` status was deliberately not used, because no
+row's announcement date was verified.
+
+### Re-verification, not transcription
+
+The December draft was **not** copied into the seed. Every row that carried a
+deadline was re-checked against its live official page on 2026-12-23, which
+corrected four conclusions:
+
+| Row | December draft | Published | Why |
+|---|---|---|---|
+| `stipendium-hungaricum` | 2026-01-15 (cycle caveat) | **`open`, 2027-02-01** | `stipendiumhungaricum.hu` now redirects to the DreamApply portal, which announces the 2027/2028 deadline was **extended to 1 Feb 2027, 2 p.m. CET** (22 Dec 2026). The old `/apply/` path 404s. |
+| `turkiye-burslari` | Jan 10 – Feb 20, year unstated | **`closed`, 2026-02-20** | Those are the 2026-cycle dates; the cycle has passed and no 2027 call is published. |
+| `gks-undergraduate` | deadline unknown | **`closed`, 2026-09-30** | The official 2027 guideline PDF states the application period as 15–30 September 2026. |
+| `manaaki-new-zealand` | deadline unknown | **`open`, 2027-03-31** | The official page states the 2027 tertiary intake runs 1–31 March 2027. |
+
+Fifteen new rows were researched the same way. Eight rows whose official domain
+could not be reached (`rgs-rusia`, `uzbekistan-campus`, `romania-mfa`,
+`azerbaijan-heydar-aliyev`, `kazakhstan-government`, `study-in-iraq`,
+`romania-arice`, `world-in-serbia`) were left with a null URL and `draft` rather
+than being given a homepage or a non-official URL — the honest state is "not
+verified", not "verified against a guess".
+
+### Defect found by the loop — and fixed
+
+**The detail seeder silently reverted the catalog (high).** `db:seed` runs four
+seeders in order, and `scholarshipDetails` runs **after** the catalog seeder and
+overwrites `deadline_at` and `url` from `data/scholarship-details.seed.json`. That
+file still carried the December Stipendium Hungaricum values, so re-seeding
+restored `2026-01-15` and the dead `/apply/` URL on top of the corrected catalog
+row. It was user-visible: `GET /api/v1/scholarships?status=open` returned the
+stale date.
+
+The test suite did not catch it because `details_test.go` asserted the same stale
+value — the tests and the data had drifted together.
+
+Fixed by correcting the detail row (deadline, URL, timeline event and its
+description), updating the two test assertions, and adding
+`TestTheTwoSeedFilesAgreeOnSharedRows` in `database/seeders/seeddata_test.go`,
+which loads both files and fails on any shared row whose `deadline_at` or `url`
+disagrees. Red first:
+
+```
+seeddata_test.go:41: stipendium-hungaricum: catalog deadline 2027-02-01T00:00:00Z, detail seed deadline 2026-01-15T00:00:00Z
+seeddata_test.go:46: stipendium-hungaricum: catalog url https://apply.stipendiumhungaricum.hu, detail seed url https://stipendiumhungaricum.hu/apply/
+```
+
+After the fix, the dev DB and `GET /api/v1/scholarships/stipendium-hungaricum`
+both return `2027-02-01` / `https://apply.stipendiumhungaricum.hu`.
+
+### Gates (run from `apps/api`)
+
+| Gate | Result |
+|---|---|
+| `gofmt -l .` | clean |
+| `go build ./...` | OK |
+| `go vet ./...` | OK |
+| `go test -count=1 ./...` | **145 passed in 28 packages** (was 144; +1 consistency test) |
+| `golangci-lint run` | No issues found |
+
+### Follow-ups from M3-2
+
+1. **The Stipendium Hungaricum adapter is dead (high).** `BaseURL()` is
+   `https://stipendiumhungaricum.hu/apply/`, which now returns 404, and the
+   portal serves its call documents as PDFs. The next scheduled scrape will
+   fail, mark the source `down` and notify the admins. A correct fix means
+   rewriting the adapter for the DreamApply portal, which is M3-3 work. The same
+   stale path is also the source row's `url`, set from
+   `adapterSources["Hungarian Government"].URL`.
+2. **Eight catalog rows have no official URL** because their domains are
+   unreachable or publish nothing (carried from the research).
+3. **`verified_at` is a point-in-time claim.** Three of the four corrections
+   above are cycles rolling over; the column records when a human last checked,
+   not that the date is still current. The scrapers are the durable answer.
+4. **`announced` is unused** — no announcement date was verified, so no row
+   claims it. Revisit when a row's announcement is actually published.
 
 ## Out of scope (declared, not silent)
 
@@ -177,7 +286,10 @@ the server half by `push/web_test.go`.
 - M3-1 is verification, so its evidence is real command output and real rows, not
   new tests — except where it finds a defect, which gets a red test first.
 - M3-2: a seeder test that every published row has a deadline, a URL and a
-  `source_name`; a feature test that `GET /scholarships` returns the published
-  rows.
+  `source_id` (`TestPublishedSeedRowsAreComplete`), a test that the catalog
+  reaches 30+ rows (`TestTheSeedCatalogReachesTheLaunchTarget`), a test that the
+  two seed files agree on `deadline_at`/`url` for shared rows
+  (`TestTheTwoSeedFilesAgreeOnSharedRows`), and feature tests pinning the API's
+  totals and paging.
 - M3-3: table-driven parser tests per adapter with real-HTML fixtures, plus a
   feature test that a run lands rows with a `Source` and timestamps.

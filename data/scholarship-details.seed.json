@@ -1,10 +1,10 @@
 {
-  "_note": "Detail seed for Scholaris. Only facts supported by docs/product/catalog-research.md are recorded; unknown values stay null. Deadlines whose year the source does not state are included only where the research document resolves them, and the caveat is repeated in the timeline description. Safe to run repeatedly: rows are matched by scholarship slug plus a per-collection unique key.",
+  "_note": "Detail seed for Scholaris. Only facts supported by docs/product/catalog-research.md are recorded; unknown values stay null. Deadlines whose year the source does not state are included only where the research document resolves them, and the caveat is repeated in the timeline description. Safe to run repeatedly: rows are matched by scholarship slug plus a per-collection unique key. deadline_at and url are shared with data/scholarships.seed.json and must hold the same values there; this seeder runs after the catalog and overwrites both, and seeddata_test.go pins the agreement.",
   "details": [
     {
       "slug": "stipendium-hungaricum",
-      "deadline_at": "2026-01-15T00:00:00Z",
-      "url": "https://stipendiumhungaricum.hu/apply/",
+      "deadline_at": "2027-02-01T00:00:00Z",
+      "url": "https://apply.stipendiumhungaricum.hu",
       "eligibility_summary": "Open to applicants from countries/regions with a valid educational cooperation agreement with Hungary. Levels: BA/BSc, MA/MSc, Doctoral, plus art and partial-studies tracks. Nomination by the Sending Partner is mandatory; only nominated applicants can proceed.",
       "benefits": "Monthly stipend plus an accommodation contribution (living and housing allowance); free compulsory Hungarian-as-a-foreign-language course for full-time BA/MA/OTM students.",
       "documents": [
@@ -29,8 +29,8 @@
         { "order": 9, "title": "Arrive in Hungary", "description": "Travel to Hungary and begin the programme.", "offset_days": 0 }
       ],
       "timeline": [
-        { "event_date": "2026-01-15T00:00:00Z", "label": "Application deadline", "description": "Submitting the application to TPF and to the Sending Partner. The apply-page timeline lists 2026-01-15 for the 2026/27 call; re-check the current cycle before publishing." },
-        { "event_date": null, "label": "Institutional admission exams", "description": "March to May, per the apply-page timeline." }
+        { "event_date": "2027-02-01T00:00:00Z", "label": "Application deadline", "description": "Submitting the application to TPF and to the Sending Partner. The 2027/2028 call deadline was extended to 1 February 2027, 2 p.m. CET, announced on 22 December 2026." },
+        { "event_date": null, "label": "Institutional admission exams", "description": "March to May, per the call documents." }
       ]
     },
     {
