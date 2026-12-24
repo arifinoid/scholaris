@@ -105,9 +105,13 @@ in
     # Directory nginx serves the react-native-web export from. The deploy job
     # copies `apps/mobile/dist` here (see deploy/README.md). /api/ and /up stay
     # proxied to the API, so the web app and the API share one origin.
+    #
+    # This lives next to the release, not under `dataDir`: dataDir is 0750
+    # scholaris, which the nginx user cannot traverse, so a web root there
+    # makes every request fail with permission denied.
     webRoot = lib.mkOption {
       type = lib.types.str;
-      default = "${dataDir}/web";
+      default = "${appRoot}/web";
       description = "Directory holding the static web export.";
     };
 
@@ -479,8 +483,9 @@ in
       "d ${appRoot}/releases 0755 root root -"
       "d ${dataDir} 0750 scholaris scholaris -"
       # The web export is uploaded by the deploy job; create the directory so
-      # nginx still starts before the first deploy lands.
-      "d ${cfg.webRoot} 0755 scholaris scholaris -"
+      # nginx still starts before the first deploy lands. root-owned on
+      # purpose: nginx runs as the nginx user and must be able to read it.
+      "d ${cfg.webRoot} 0755 root root -"
     ];
 
     environment.systemPackages =

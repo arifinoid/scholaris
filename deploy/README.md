@@ -29,8 +29,10 @@ boot; the S3 disk does not create it itself.
 
 The mobile app exports a static web build (`just build-web` → `apps/mobile/dist`).
 nginx serves it from `services.scholaris.webRoot` (default
-`/var/lib/scholaris/web`) and proxies `/api/` and `/up` to the Go API, so the web
-app and the API share one origin — no CORS, and session cookies work.
+`/srv/scholaris/web`, next to the release — not under the 0750 state
+directory, which the nginx user cannot traverse) and proxies `/api/` and `/up`
+to the Go API, so the web app and the API share one origin — no CORS, and
+session cookies work.
 
 `/scholarships/<slug>` is a client-side route, so nginx falls back to
 `index.html` for unknown paths (`try_files $uri $uri/ /index.html`). Without that
@@ -41,7 +43,7 @@ The deploy job must upload the export next to the binary:
 
 ```bash
 just build-web
-rsync -a --delete apps/mobile/dist/ scholaris@vps:/var/lib/scholaris/web/
+rsync -a --delete apps/mobile/dist/ scholaris@vps:/srv/scholaris/web/
 ```
 
 ### Object storage
@@ -127,7 +129,7 @@ it, following the same pattern as the other VPS apps:
 /srv/scholaris/current/scholaris          # executable (services.scholaris.binary)
 /srv/scholaris/current/data/*.seed.json   # catalog seed, resolved by db:seed
 /var/lib/scholaris/                       # persistent state (logs)
-/var/lib/scholaris/web/                   # react-native-web export (services.scholaris.webRoot)
+/srv/scholaris/web/                      # react-native-web export (services.scholaris.webRoot)
 /var/lib/minio/scholaris/                 # MinIO objects
 /etc/scholaris.env                        # rendered from sops at activation
 ```
