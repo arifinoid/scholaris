@@ -118,7 +118,7 @@ password via `ensureUsers.ensureClauses.password`) if the host is shared.
 | `scholaris-api` | HTTP server (`scholaris`) |
 | `scholaris-queue` | `scholaris queue:work` |
 | `scholaris-scheduler` | `scholaris schedule:run`, every minute (systemd timer) |
-| `scholaris-migrate` | `scholaris migrate`, oneshot run by the deploy job |
+| `scholaris-migrate` | `scholaris migrate --force`, oneshot run by the deploy job |
 
 ## Release layout
 

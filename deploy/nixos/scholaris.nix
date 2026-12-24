@@ -465,7 +465,10 @@ in
         Type = "oneshot";
         WorkingDirectory = dataDir;
         EnvironmentFile = "/etc/scholaris.env";
-        ExecStart = "${cfg.binary} migrate";
+        # --force: this runs as a oneshot, with no terminal to confirm on, and
+        # APP_ENV=production makes `migrate` prompt before touching the DB.
+        # It also lets the command create the database if it is missing.
+        ExecStart = "${cfg.binary} migrate --force";
 
         User = "scholaris";
         Group = "scholaris";
