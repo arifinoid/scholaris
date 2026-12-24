@@ -1,3 +1,5 @@
+import { Platform } from 'react-native';
+
 import { ApiError, apiRequest, buildQueryString, getApiBaseUrl } from '../src/api/client';
 import {
   fetchScholarshipBySlug,
@@ -30,6 +32,18 @@ describe('api client', () => {
   it('defaults to the local API base URL', () => {
     delete process.env.EXPO_PUBLIC_API_URL;
     expect(getApiBaseUrl()).toBe('http://127.0.0.1:8000/api/v1');
+  });
+
+  it('uses a relative base URL on web when EXPO_PUBLIC_API_URL is unset', () => {
+    jest.replaceProperty(Platform, 'OS', 'web');
+    delete process.env.EXPO_PUBLIC_API_URL;
+    expect(getApiBaseUrl()).toBe('/api/v1');
+  });
+
+  it('keeps the explicit base URL on web when EXPO_PUBLIC_API_URL is set', () => {
+    jest.replaceProperty(Platform, 'OS', 'web');
+    process.env.EXPO_PUBLIC_API_URL = 'https://scholaris.example.com/api/v1/';
+    expect(getApiBaseUrl()).toBe('https://scholaris.example.com/api/v1');
   });
 
   it('reads EXPO_PUBLIC_API_URL and strips trailing slashes', () => {
