@@ -175,6 +175,10 @@ in
       serviceConfig = {
         Type = "oneshot";
         EnvironmentFile = config.sops.secrets."scholaris-minio-root".path;
+        # mc shells out to `getent` to find its config directory, and systemd
+        # gives a unit a minimal PATH that does not include the system profile
+        # (where getent lives), so set both HOME and PATH explicitly.
+        Environment = "HOME=${dataDir} PATH=/run/current-system/sw/bin:/usr/bin:/bin";
         ExecStart = pkgs.writeShellScript "scholaris-minio-init" ''
           set -euo pipefail
           mc=${pkgs.minio-client}/bin/mc
