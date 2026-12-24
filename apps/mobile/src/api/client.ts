@@ -1,6 +1,15 @@
+import { Platform } from 'react-native';
+
 import { useAuthStore } from '../store/authStore';
 
 export const DEFAULT_API_BASE_URL = 'http://127.0.0.1:8000/api/v1';
+
+/**
+ * Base used by a deployed web build. nginx serves the API from the same origin
+ * as the web export (deploy/nixos/scholaris.nix), so a relative URL keeps the
+ * bundle independent of the domain it ends up deployed under.
+ */
+export const RELATIVE_API_BASE_URL = '/api/v1';
 
 export type QueryValue = string | number | boolean | null | undefined;
 export type QueryParams = Record<string, QueryValue>;
@@ -63,15 +72,22 @@ export class ApiError extends Error {
 
 /**
  * Reads `EXPO_PUBLIC_API_URL` (inlined by Metro for `EXPO_PUBLIC_*` vars) and
- * falls back to the local API. The trailing slash is stripped so path joins
- * are predictable.
+ * otherwise picks the base for the running platform.
+ *
+ * A deployed web build has no host of its own: nginx serves the API from the
+ * same origin as the export, so a relative base is the only value that survives
+ * a domain change. Web *development* must still set the variable, because the
+ * Expo dev server does not proxy `/api` to the Go server.
+ *
+ * The trailing slash is stripped so path joins are predictable.
  */
 export function getApiBaseUrl(): string {
   const env = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process
     ?.env;
   const raw = env?.EXPO_PUBLIC_API_URL?.trim();
-  const base = raw ? raw : DEFAULT_API_BASE_URL;
-  return base.replace(/\/+$/, '');
+  if (raw) return raw.replace(/\/+$/, '');
+  if (Platform.OS === 'web') return RELATIVE_API_BASE_URL;
+  return DEFAULT_API_BASE_URL;
 }
 
 /** Serializes query params, dropping empty values so URLs stay clean. */

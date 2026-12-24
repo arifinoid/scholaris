@@ -12,9 +12,14 @@ let
   # builds the Go binary; CI produces it and the deploy job uploads it.
   appRoot = "/srv/scholaris";
 
-  # Persistent state that must survive releases: local MinIO data lives in the
-  # service's home, uploads and logs under /var/lib/scholaris.
+  # Persistent state that must survive releases: uploads and logs live under
+  # /var/lib/scholaris, which is 0750 scholaris.
   dataDir = "/var/lib/scholaris";
+
+  # MinIO runs as the minio system user, which cannot traverse the 0750
+  # service home, so its data gets a directory of its own. The minio module
+  # creates it (and the parent) with the minio user as owner.
+  minioDir = "/var/lib/minio/scholaris";
 
   # nginx drops every parent add_header as soon as a location defines its own,
   # so each location repeats the security headers.
@@ -83,6 +88,12 @@ in
       description = "Cloudflare R2 bucket for user documents.";
     };
 
+    minioBucket = lib.mkOption {
+      type = lib.types.str;
+      default = "scholaris";
+      description = "MinIO bucket for user documents. Created on first boot.";
+    };
+
     # Binary path inside the release directory. The deploy job must place the
     # built executable here.
     binary = lib.mkOption {
@@ -94,9 +105,13 @@ in
     # Directory nginx serves the react-native-web export from. The deploy job
     # copies `apps/mobile/dist` here (see deploy/README.md). /api/ and /up stay
     # proxied to the API, so the web app and the API share one origin.
+    #
+    # This lives next to the release, not under `dataDir`: dataDir is 0750
+    # scholaris, which the nginx user cannot traverse, so a web root there
+    # makes every request fail with permission denied.
     webRoot = lib.mkOption {
       type = lib.types.str;
-      default = "${dataDir}/web";
+      default = "${appRoot}/web";
       description = "Directory holding the static web export.";
     };
 
@@ -140,14 +155,50 @@ in
       rootCredentialsFile = config.sops.secrets."scholaris-minio-root".path;
       listenAddress = "127.0.0.1:9000";
       consoleAddress = "127.0.0.1:9001";
-      dataDir = [ "${dataDir}/minio" ];
+      dataDir = [ minioDir ];
     };
 
-    # MinIO reads MINIO_ROOT_USER / MINIO_ROOT_PASSWORD from this file.
+    # MinIO reads MINIO_ROOT_USER / MINIO_ROOT_PASSWORD from this file. systemd
+    # reads an EnvironmentFile as root before dropping to the minio user, so a
+    # root-only file under the service home is fine.
     sops.secrets."scholaris-minio-root" = lib.mkIf (cfg.enableMinio && cfg.storageProvider == "minio") {
       path = "${dataDir}/minio-root.env";
       mode = "0400";
       restartUnits = [ "minio.service" ];
+    };
+
+    # The S3 disk writes into an existing bucket; it does not create one. Run
+    # this once MinIO is up, and again on every boot: `--ignore-existing` makes
+    # it a no-op, so a rebuild never fails because the bucket is already there.
+    systemd.services.scholaris-minio-init = lib.mkIf (cfg.enableMinio && cfg.storageProvider == "minio") {
+      description = "Create the Scholaris document bucket in MinIO";
+      after = [ "minio.service" ];
+      requires = [ "minio.service" ];
+      wantedBy = [ "multi-user.target" ];
+      unitConfig.ConditionPathExists = config.sops.secrets."scholaris-minio-root".path;
+      serviceConfig = {
+        Type = "oneshot";
+        EnvironmentFile = config.sops.secrets."scholaris-minio-root".path;
+        # mc shells out to `getent` to find its config directory, and systemd
+        # gives a unit a minimal PATH that does not include the system profile
+        # (where getent lives), so set both HOME and PATH explicitly.
+        Environment = "HOME=${dataDir} PATH=/run/current-system/sw/bin:/usr/bin:/bin";
+        ExecStart = pkgs.writeShellScript "scholaris-minio-init" ''
+          set -euo pipefail
+          mc=${pkgs.minio-client}/bin/mc
+          "$mc" alias set scholaris-local http://127.0.0.1:9000 \
+            "$MINIO_ROOT_USER" "$MINIO_ROOT_PASSWORD" >/dev/null
+          # MinIO can take a few seconds to accept connections after the unit
+          # starts, so retry before deciding the boot failed.
+          for _ in $(seq 1 30); do
+            if "$mc" mb --ignore-existing "scholaris-local/${cfg.minioBucket}"; then
+              exit 0
+            fi
+            sleep 2
+          done
+          exit 1
+        '';
+      };
     };
 
     # ---- Environment / secrets -------------------------------------------
@@ -183,7 +234,7 @@ in
           AWS_DEFAULT_REGION=auto
         '' else ''
           AWS_ENDPOINT=http://127.0.0.1:9000
-          AWS_BUCKET=scholaris
+          AWS_BUCKET=${cfg.minioBucket}
           AWS_ACCESS_KEY_ID=${config.sops.placeholder."scholaris/s3_access_key"}
           AWS_SECRET_ACCESS_KEY=${config.sops.placeholder."scholaris/s3_secret_key"}
           AWS_DEFAULT_REGION=us-east-1
@@ -204,6 +255,12 @@ in
         VAPID_PUBLIC_KEY=${config.sops.placeholder."scholaris/vapid_public_key"}
         VAPID_PRIVATE_KEY=${config.sops.placeholder."scholaris/vapid_private_key"}
         VAPID_SUBJECT=${config.sops.placeholder."scholaris/vapid_subject"}
+
+        # The seed catalog lives in the release's data/ directory (the deploy
+        # job uploads it next to the binary), so db:seed resolves it without a
+        # path baked into the image.
+        SCHOLARIS_SEED_PATH=${appRoot}/current/data/scholarships.seed.json
+        SCHOLARIS_DETAILS_SEED_PATH=${appRoot}/current/data/scholarship-details.seed.json
       '';
     };
 
@@ -283,6 +340,10 @@ in
       unitConfig.ConditionPathExists = cfg.binary;
       environment = {
         HOME = dataDir;
+        # The framework listens on 127.0.0.1:8000 unless told otherwise, while
+        # nginx proxies to `port`; without this the API and the vhost disagree.
+        SERVER_HOST = "127.0.0.1";
+        SERVER_PORT = toString cfg.port;
         SSL_CERT_FILE = "/etc/ssl/certs/ca-certificates.crt";
         SSL_CERT_DIR = "/etc/ssl/certs";
       };
@@ -404,7 +465,10 @@ in
         Type = "oneshot";
         WorkingDirectory = dataDir;
         EnvironmentFile = "/etc/scholaris.env";
-        ExecStart = "${cfg.binary} migrate";
+        # --force: this runs as a oneshot, with no terminal to confirm on, and
+        # APP_ENV=production makes `migrate` prompt before touching the DB.
+        # It also lets the command create the database if it is missing.
+        ExecStart = "${cfg.binary} migrate --force";
 
         User = "scholaris";
         Group = "scholaris";
@@ -422,10 +486,16 @@ in
       "d ${appRoot}/releases 0755 root root -"
       "d ${dataDir} 0750 scholaris scholaris -"
       # The web export is uploaded by the deploy job; create the directory so
-      # nginx still starts before the first deploy lands.
-      "d ${cfg.webRoot} 0755 scholaris scholaris -"
+      # nginx still starts before the first deploy lands. root-owned on
+      # purpose: nginx runs as the nginx user and must be able to read it.
+      "d ${cfg.webRoot} 0755 root root -"
     ];
 
-    environment.systemPackages = [ pkgs.rsync ];
+    environment.systemPackages =
+      [ pkgs.rsync ]
+      ++ lib.optionals (cfg.enableMinio && cfg.storageProvider == "minio") [
+        # `mc`, used by scholaris-minio-init to create the bucket.
+        pkgs.minio-client
+      ];
   };
 }

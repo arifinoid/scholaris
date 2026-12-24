@@ -3,8 +3,8 @@
 Scholaris runs on a self-hosted NixOS VPS. The NixOS module lives in
 `nixos/scholaris.nix`; it is imported by the host configuration (see below).
 
-> Status: module written and syntax/type-checked against nixpkgs, but **not yet
-> applied to a running host**. First staging apply is still to be done.
+> Status: applied to the production VPS (`scholaris.arifinoid.web.id`) from the
+> `nixos` host repository, which imports this module.
 
 ## Components
 
@@ -17,14 +17,22 @@ Scholaris runs on a self-hosted NixOS VPS. The NixOS module lives in
 
 Postgres and MinIO are managed by the module by default so a staging host can be
 brought up from this repo alone. On a shared host that already runs them, set
-`services.scholaris.enablePostgres = false;` / `enableMinio = false;`.
+`services.scholaris.enablePostgres = false;` / `enableMinio = false;` and
+declare the role/database yourself.
+
+MinIO's data lives in `/var/lib/minio/scholaris` (not the 0750 service home,
+which the `minio` user cannot traverse). The bucket named by
+`services.scholaris.minioBucket` is created by `scholaris-minio-init` on first
+boot; the S3 disk does not create it itself.
 
 ### Web app
 
 The mobile app exports a static web build (`just build-web` → `apps/mobile/dist`).
 nginx serves it from `services.scholaris.webRoot` (default
-`/var/lib/scholaris/web`) and proxies `/api/` and `/up` to the Go API, so the web
-app and the API share one origin — no CORS, and session cookies work.
+`/srv/scholaris/web`, next to the release — not under the 0750 state
+directory, which the nginx user cannot traverse) and proxies `/api/` and `/up`
+to the Go API, so the web app and the API share one origin — no CORS, and
+session cookies work.
 
 `/scholarships/<slug>` is a client-side route, so nginx falls back to
 `index.html` for unknown paths (`try_files $uri $uri/ /index.html`). Without that
@@ -35,7 +43,7 @@ The deploy job must upload the export next to the binary:
 
 ```bash
 just build-web
-rsync -a --delete apps/mobile/dist/ scholaris@vps:/var/lib/scholaris/web/
+rsync -a --delete apps/mobile/dist/ scholaris@vps:/srv/scholaris/web/
 ```
 
 ### Object storage
@@ -110,7 +118,7 @@ password via `ensureUsers.ensureClauses.password`) if the host is shared.
 | `scholaris-api` | HTTP server (`scholaris`) |
 | `scholaris-queue` | `scholaris queue:work` |
 | `scholaris-scheduler` | `scholaris schedule:run`, every minute (systemd timer) |
-| `scholaris-migrate` | `scholaris migrate`, oneshot run by the deploy job |
+| `scholaris-migrate` | `scholaris migrate --force`, oneshot run by the deploy job |
 
 ## Release layout
 
@@ -118,15 +126,30 @@ The module does not build the Go binary. CI builds it and the deploy job uploads
 it, following the same pattern as the other VPS apps:
 
 ```
-/srv/scholaris/current/scholaris     # executable (path set by services.scholaris.binary)
-/var/lib/scholaris/                  # persistent state (MinIO data, logs)
-/var/lib/scholaris/web/              # react-native-web export (services.scholaris.webRoot)
-/etc/scholaris.env                   # rendered from sops at activation
+/srv/scholaris/current/scholaris          # executable (services.scholaris.binary)
+/srv/scholaris/current/data/*.seed.json   # catalog seed, resolved by db:seed
+/var/lib/scholaris/                       # persistent state (logs)
+/srv/scholaris/web/                      # react-native-web export (services.scholaris.webRoot)
+/var/lib/minio/scholaris/                 # MinIO objects
+/etc/scholaris.env                        # rendered from sops at activation
 ```
 
-Deploy steps: upload the binary, upload the web export to `webRoot`, run
-`systemctl start scholaris-migrate`, then restart `scholaris-api` and
-`scholaris-queue`. nginx needs no restart — it reads the files from disk.
+`current` is a symlink to `releases/<sha>`, so a rollback is a re-point plus a
+restart.
+
+Deploy steps: upload the binary and `data/` into a new release, flip `current`,
+upload the web export to `webRoot`, run `systemctl start scholaris-migrate`, then
+restart `scholaris-api` and `scholaris-queue`. nginx needs no restart — it reads
+the files from disk.
+
+Seed the catalog once, on an empty database, and leave the `database` seeder
+(the `test@example.com` account) out of a production deploy:
+
+```bash
+scholaris db:seed --force sources
+scholaris db:seed --force scholarships
+scholaris db:seed --force scholarshipdetails
+```
 
 ## Secrets
 
