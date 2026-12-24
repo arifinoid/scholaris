@@ -26,8 +26,11 @@ delivery loop): plan → test → implement → review → verify → remember �
 
 ## 3. Data
 
-- [ ] Seed 20–30 scholarships from `data/scholarships.seed.json`.
+- [ ] Seed the catalog from `data/scholarships.seed.json` (33 rows) and read it
+      back: the values returned by the API equal the seed file, not merely appear.
 - [ ] Every record has a `Source` and timestamps.
+- [ ] A curated row that shares its source with an adapter carries that adapter's
+      `external_id`, so a scrape refreshes it instead of writing a rival row.
 - [ ] Seed is visible through `GET /api/v1/scholarships` on staging.
 - [ ] `draft` records are not presented as verified; `stale_flag`/`health_status`
       present where relevant.

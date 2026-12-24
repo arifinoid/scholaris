@@ -33,6 +33,7 @@ func scholarships(ctx context.Context) error {
 			"status":      models.ScholarshipStatus(record.Status),
 			"deadline_at": record.DeadlineAt,
 			"url":         record.URL,
+			"external_id": record.ExternalID,
 			"verified_at": record.VerifiedAt,
 			"source_id":   source.ID,
 		}
