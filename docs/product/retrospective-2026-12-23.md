@@ -1,6 +1,6 @@
 # Retrospective — the first ten days (2026-12-13 → 2026-12-23)
 
-Version 0.2 · 2026-12-23 · Owner: lead
+Version 0.3 · 2026-12-24 · Owner: lead
 Scope: what shipped, what the delivery loop (ADR 0005) actually found, and what
 is still open. Every number below is read from git, the docs or a gate run in
 this repository — not from recollection.
@@ -13,7 +13,7 @@ this repository — not from recollection.
 | Commits / merge commits | 67 / 15 |
 | Pull requests | 16 — all merged by the user, none by an agent |
 | ADRs | 8 |
-| Go tests | 147 passing in 28 packages (138 top-level test functions) |
+| Go tests | 173 passing in 28 packages (156 top-level test functions) |
 | Mobile tests | 223 passing in 31 suites |
 | Migrations | 22 |
 
@@ -33,6 +33,7 @@ Phases 0–5 all shipped, then M3-1 and M3-2:
 - **M3-1** — verify the loop end to end (migrations, a real scrape, the web app
   in a real browser).
 - **M3-2** — publish the catalog: 33 rows, 9 `open`, 4 `closed`, 20 `draft`.
+- **M3-3** — grow the scrapers from 4 to 10, verified live against each provider.
 
 ## 2. What the loop proved
 
@@ -48,6 +49,8 @@ review. Six defects that had already shipped were found afterwards:
 | Admin "run now" was claim-then-dispatch → two concurrent scrapes | Phase 5 | fixed (partial unique index) |
 | `ReportsShow` serialized the full `User`, leaking reporter email | Phase 5 | fixed |
 | A duplicate reminder dispatch delivered twice | Phase 4 | fixed |
+| A provider that accepts a TCP connection in ~19.6s was recorded as `down`: the framework's 10s connect timeout killed all three attempts before the response timeout was ever reached (3 × 10s + 750ms = the 30.75s the run log showed) | M3-3 live run | fixed: `ConnectTimeout(30s)` + `Timeout(45s)` + `TotalTimeout(120s)`, pinned by a test against the measured value |
+| Curated seed rows carry no `external_id`, so the scraper could not recognise one and wrote a second, unverified row beside it | M3-3 live run | fixed for the nine 1:1 rows, plus a fixture-parsing invariant test; the two programme-level rows are declared below |
 
 The M3-2 case is the most instructive. **The suite was green while the behaviour
 was wrong**, because `details_test.go` had been updated to assert the same stale
@@ -57,9 +60,12 @@ it, not the test suite.
 
 ## 3. The honest gaps
 
-**M3 is still not met.** Its criteria are "scrape 10+ sources, push, web, 30+
-scholarships". Push ✅, web ✅, scholarships ✅ (33 rows), **scrapers 4 of 10+**.
-That is the entire remaining milestone gap.
+**M3 is now met on its four criteria.** "Scrape 10+ sources, push, web, 30+
+scholarships" — push ✅, web ✅, scholarships ✅ (40 rows), scrapers ✅ (10
+adapters, each verified live). What remains is the *breadth* of the catalog, not
+the milestone: nine further reachable provider pages are unadoptable today
+because the deadline lives in a PDF, behind JavaScript, or is genuinely
+unpublished.
 
 **The follow-up queue is roughly twenty declared items and has been net-growing
 since the Phase 5 hardening slice.** Nothing was deliberately closed between then
@@ -128,6 +134,23 @@ It is covered by unit tests, not by the thing itself.
    with the pattern the next adapters need: fetch the portal as `ScholarisBot`,
    parse the stable markup, fail loudly when the deadline is unreadable, and
    prove it against the live site — not only against a fixture.
-2. Add adapters against official sources, each with table-driven parser tests
-   over real fixtures, matching `apps/api/scraper/sources/*_test.go`.
+2. ~~Add adapters against official sources, each with table-driven parser tests
+   over real fixtures, matching `apps/api/scraper/sources/*_test.go`.~~ Done
+   2026-12-24 (v0.3): ten adapters, all six new ones run through the real admin
+   endpoint and queue worker. The probe-first method paid off — nine of the
+   fourteen reachable candidate pages were rejected before any code was written.
 3. Close F3 before any launch conversation.
+
+### M3-3 left open
+
+- `stipendium-hungaricum` and `turkiye-burslari` each publish one programme-level
+  verified row while their adapters emit three and five items, so those rows
+  still collect unverified rivals. No single adapter item corresponds to a
+  programme row; choosing between the two shapes is a product call.
+- Five providers publish deadlines in prose the adapter reads with a regular
+  expression. The sanity check turns a rewrite into a degraded source rather than
+  a wrong deadline, but the regex stays a maintenance point.
+- `kaust` emits a round whose deadline has already passed; whether to withhold
+  past rounds is undecided.
+- `Slugify` does not collapse repeated dashes, so an unrecognised OeAD grant
+  heading yields a slug with a triple dash.

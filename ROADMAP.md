@@ -122,3 +122,7 @@ touching the API by hand.
 | M2 Private beta | Tracker + documents + email reminders |
 | M3 Public launch | Scrape 10+ sources, push, web, 30+ scholarships |
 | M4 Admin-ready | Admin UI: CRUD, scrape log, moderation |
+
+Status 2026-12-24: M1–M4 met. M3's criteria are all satisfied — 10 adapters (each
+verified live), 40 catalog rows, Expo + VAPID push, `react-native-web`. Evidence:
+`docs/product/phase-m3-launch-readiness.md`.

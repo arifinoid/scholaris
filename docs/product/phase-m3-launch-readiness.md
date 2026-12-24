@@ -1,6 +1,6 @@
 # M3 — public launch readiness
 
-Version 0.4 · 2026-12-23 · Status: M3-1 and M3-2 verified, dead adapter repaired, M3-3 next
+Version 0.5 · 2026-12-24 · Status: M3-1, M3-2 and M3-3 verified; scrapers at 10+, catalog 30+
 Parent: `ROADMAP.md` milestone **M3 Public launch** — *"Scrape 10+ sources,
 push, web, 30+ scholarships"*.
 
@@ -14,8 +14,8 @@ the two remaining criteria are product depth, not code:
 |---|---|---|
 | Push | ✅ Expo + VAPID web push (PR #14) | — |
 | Web | ✅ `react-native-web`, SEO, deep links | — |
-| Scrapers | **4 adapters** | 10+ |
-| Scholarships | **33 rows — 9 `open`, 4 `closed`, 20 `draft`** (M3-2) | 30+ ✅ |
+| Scrapers | **10 adapters** (M3-3) | 10+ ✅ |
+| Scholarships | **40 rows — 9 `open`, 4 `closed`, 27 `draft`** (M3-2 + M3-3) | 30+ ✅ |
 
 Two facts make this the right next slice rather than Phase 6 growth:
 
@@ -69,12 +69,15 @@ The point is to find real defects before building on top of them.
 - Add rows to reach 30+, researching each against its official source.
 - Re-seed and confirm through `GET /api/v1/scholarships`.
 
-### M3-3 — Grow the scrapers from 4 toward 10+
+### M3-3 — Grow the scrapers from 4 toward 10+ ✅
 
 - One adapter per official source, each with table-driven parser tests over
   real-HTML fixtures, matching `apps/api/scraper/sources/*_test.go`.
 - Run each for real and confirm rows land with a `Source` + timestamps.
 - Promote the source's `health_status` off `unknown` once a run succeeds.
+
+Full probe table, per-adapter contract, live read-back and the two defects the
+run exposed: `docs/product/phase-m3-3-scrapers.md`.
 
 ## M3-1 result — the loop, exercised for real (2026-12-23)
 
@@ -240,7 +243,7 @@ both return `2027-02-01` / `https://apply.stipendiumhungaricum.hu`.
 | `gofmt -l .` | clean |
 | `go build ./...` | OK |
 | `go vet ./...` | OK |
-| `go test -count=1 ./...` | **147 passed in 28 packages** (was 145; +1 consistency test, +1 verified-row stale test) |
+| `go test -count=1 ./...` | **173 passed in 28 packages** (was 147 at M3-2.1) |
 | `golangci-lint run` | No issues found |
 
 ### M3-2.1 — the dead adapter repaired
@@ -284,6 +287,34 @@ Verified rows are human-owned, so `markStale` now exempts them; the fix has a
 red-first test (`TestRunDoesNotFlagAVerifiedRow`). Re-ran the live scrape:
 `stale_count` is now 0 and row 3 keeps `stale_flag = false` with its verified
 deadline and URL intact.
+
+### M3-3 — ten adapters, verified live (2026-12-24)
+
+Six adapters were added against official provider pages: Swedish Institute
+(`si-scholarship`), KAUST, Manaaki New Zealand, Fulbright/AMINEF, Eiffel
+(`eiffel-excellence`) and OeAD Ernst Mach (`oead-ernst-mach`, four grants). Nine
+more reachable candidate pages were probed and rejected — the deadline lives in a
+PDF, behind JavaScript, or is genuinely unpublished. The probe table and the
+per-adapter contract are in `docs/product/phase-m3-3-scrapers.md`.
+
+Two defects surfaced only because the sources were run for real:
+
+1. **Slow providers were recorded as down.** `si.se` and `aminef.or.id` accept a
+   TCP connection in ~19.6s. The framework's default connect timeout is 10s, so
+   every attempt died on the dial — 3 × 10s + 750ms backoff = 30.75s, exactly what
+   `scrape_runs.duration_ms` showed. `fetch` now sets `ConnectTimeout(30s)`,
+   `Timeout(45s)` and `TotalTimeout(120s)`, pinned by `fetch_test.go` against the
+   measured value. The same live fetch then returned in 20.8s.
+2. **The seed catalog and the scraper wrote rival rows.** Curated seed rows carry
+   no `external_id`, so the scraper's `(source_id, external_id)` lookup missed and
+   it added a second, unverified row for a scholarship the catalog already
+   published. `seedRecord` now carries an optional `external_id`, nine seed rows
+   declare the adapter item they are, and a test parses every adapter fixture to
+   confirm the declared identity is one the adapter actually emits.
+
+Live read-back after the fixes: all six sources `success`; the second pass
+created 0 rows and skipped what it recognised; a sweep for an unverified row
+sharing a verified row's `(source_id, external_id)` returns none.
 
 ### Follow-ups from M3-2
 

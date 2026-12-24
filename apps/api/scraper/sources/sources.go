@@ -12,6 +12,7 @@ import (
 
 	"golang.org/x/net/html"
 
+	"go.laravel.com/date"
 	"go.laravel.com/httpclient"
 
 	"app/models"
@@ -20,8 +21,20 @@ import (
 // UserAgent identifies the project to the sites it scrapes.
 const UserAgent = "ScholarisBot/1.0 (+https://github.com/arifinoid/scholaris)"
 
-// requestTimeout bounds a single fetch attempt.
-const requestTimeout = 20 * time.Second
+// connectTimeout bounds establishing a TCP connection. The framework default is
+// 10s, which is shorter than the ~19.6s two provider hosts were measured taking
+// to accept a connection — si.se and aminef.or.id both answered 200 afterwards —
+// so every attempt died on the dial and the source was recorded as down.
+const connectTimeout = 30 * time.Second
+
+// requestTimeout bounds a whole fetch attempt, connection included. It has to
+// clear connectTimeout plus the slow response that follows it.
+const requestTimeout = 45 * time.Second
+
+// totalFetchTimeout caps the whole retry chain. Retries multiply the per-attempt
+// ceiling, and a host that accepts no connection would otherwise hold a queue
+// worker for attempts × requestTimeout before the source is marked down.
+const totalFetchTimeout = 120 * time.Second
 
 // Adapter fetches and parses one source page.
 type Adapter interface {
@@ -70,6 +83,19 @@ var All = map[string]Adapter{
 	AustraliaAwards{}.Key():      AustraliaAwards{},
 	StudyInKorea{}.Key():         StudyInKorea{},
 	TurkiyeBurslari{}.Key():      TurkiyeBurslari{},
+	SIScholarship{}.Key():        SIScholarship{},
+	KAUST{}.Key():                KAUST{},
+	ManaakiNewZealand{}.Key():    ManaakiNewZealand{},
+	FulbrightIndonesia{}.Key():   FulbrightIndonesia{},
+	EiffelExcellence{}.Key():     EiffelExcellence{},
+	OeadErnstMach{}.Key():        OeadErnstMach{},
+}
+
+// Dated is optional. A page that states a deadline without a year — "1st March"
+// — cannot be resolved by Parse, which has no clock, so an adapter for such a
+// page also implements Dated and receives the run's reference time.
+type Dated interface {
+	ParseAt(data []byte, now time.Time) ([]Item, error)
 }
 
 // Fetch retrieves the adapter's BaseURL in one request and parses it.
@@ -84,14 +110,27 @@ func Fetch(ctx context.Context, a Adapter) ([]Item, error) {
 		return nil, fmt.Errorf("scraper: adapter %s cannot parse", a.Key())
 	}
 
+	if dated, ok := a.(Dated); ok {
+		return dated.ParseAt(body, date.Now(ctx))
+	}
+
 	return parser.Parse(body)
 }
 
 // fetch retrieves url with the project User-Agent, a timeout, and up to two
 // retries. A non-2xx status is returned as an error.
 func fetch(ctx context.Context, url string) ([]byte, error) {
+	return fetchWith(ctx, url, requestTimeout, totalFetchTimeout)
+}
+
+// fetchWith retrieves url under an explicit attempt and total budget. The
+// budgets are parameters so a test can drive a slow response without waiting on
+// the production timeout.
+func fetchWith(ctx context.Context, url string, timeout, total time.Duration) ([]byte, error) {
 	res, err := httpclient.UserAgent(UserAgent).
-		Timeout(requestTimeout).
+		ConnectTimeout(connectTimeout).
+		Timeout(timeout).
+		TotalTimeout(total).
 		Retry(3, 250*time.Millisecond, 500*time.Millisecond).
 		EnsureSuccessful().
 		Get(ctx, url)

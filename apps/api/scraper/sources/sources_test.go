@@ -110,6 +110,12 @@ func TestAdaptersFetchSendsProjectUserAgent(t *testing.T) {
 		sources.AustraliaAwards{},
 		sources.StudyInKorea{},
 		sources.TurkiyeBurslari{},
+		sources.SIScholarship{},
+		sources.KAUST{},
+		sources.ManaakiNewZealand{},
+		sources.FulbrightIndonesia{},
+		sources.EiffelExcellence{},
+		sources.OeadErnstMach{},
 	}
 
 	for _, adapter := range adapters {

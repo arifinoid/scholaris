@@ -27,6 +27,10 @@ type seedRecord struct {
 	DeadlineAt *time.Time `json:"deadline_at"`
 	URL        *string    `json:"url"`
 	SourceName *string    `json:"source_name"`
+	// ExternalID is the identity the source's adapter gives the same scholarship.
+	// A curated row that does not carry it is invisible to the scraper, which then
+	// writes a second row for the scholarship instead of refreshing the first.
+	ExternalID *string `json:"external_id"`
 	// VerifiedAt records when the row was last checked against its official
 	// source. A row may only be published with a verified deadline.
 	VerifiedAt *time.Time `json:"verified_at"`
@@ -198,6 +202,20 @@ var adapterSources = map[string]adapterSource{
 	"DFAT Australia":            {Key: "australia-awards", URL: "https://www.dfat.gov.au/people-to-people/australia-awards/australia-awards-scholarships", Interval: 1440},
 	"NIIED / Korean Government": {Key: "study-in-korea", URL: "https://www.studyinkorea.go.kr/ko/plan/scholarship.do", Interval: 1440},
 	"YTB / TDV / Ibn Haldun":    {Key: "turkiye-burslari", URL: "https://www.turkiyeburslari.gov.tr/fulltimeprograms", Interval: 60},
+	"Swedish Institute":         {Key: "si-scholarship", URL: "https://si.se/en/apply/scholarships/swedish-institute-scholarships-for-global-professionals/", Interval: 1440},
+	"King Abdullah University of Science and Technology (KAUST)": {
+		Key: "kaust", URL: "https://admissions.kaust.edu.sa/how-to-apply/admission-timelines", Interval: 1440,
+	},
+	"New Zealand Government": {Key: "manaaki-new-zealand", URL: "https://www.nzscholarships.govt.nz/international-tertiary-students/", Interval: 1440},
+	"U.S. Department of State / AMINEF": {
+		Key: "fulbright-indonesia", URL: "https://www.aminef.or.id/grants-for-indonesians/fulbright-programs/scholarship/fulbright-masters-degree-scholarship/", Interval: 1440,
+	},
+	"French Ministry for Europe and Foreign Affairs (Campus France)": {
+		Key: "eiffel-excellence", URL: "https://www.campusfrance.org/en/eiffel-scholarship-program-of-excellence", Interval: 1440,
+	},
+	"OeAD — Austrian Agency for Education and Internationalisation": {
+		Key: "oead-ernst-mach", URL: "https://oead.at/en/study-research-teaching/overview-grants-and-scholarships/ernst-mach-grant", Interval: 1440,
+	},
 }
 
 // sourceScraperKey returns the scraper_key for a seed source, using the
