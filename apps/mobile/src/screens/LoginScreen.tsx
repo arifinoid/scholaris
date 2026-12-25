@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useTranslation } from 'react-i18next';
 
 import { Button, Card, Input, Screen } from '../components';
@@ -8,12 +9,15 @@ import { ApiError } from '../api/client';
 import { loginRequest } from '../api/auth';
 import { syncPushRegistration } from '../notifications';
 import { useAuthStore } from '../store/authStore';
-import { colors } from '../theme/tokens';
+import { colors, layout } from '../theme/tokens';
 import { useDocumentMeta } from '../utils/useDocumentMeta';
+import type { RootStackParamList } from '../navigation/types';
+
+type Navigation = NativeStackNavigationProp<RootStackParamList>;
 
 export function LoginScreen() {
   const { t } = useTranslation();
-  const navigation = useNavigation();
+  const navigation = useNavigation<Navigation>();
   const setSession = useAuthStore((state) => state.setSession);
 
   useDocumentMeta({ title: t('login.title'), description: t('login.subtitle') });
@@ -111,9 +115,18 @@ export function LoginScreen() {
           />
         </Card>
 
-        <Text style={styles.footer}>
-          {t('login.no_account')} {t('login.register')}
-        </Text>
+        <View style={styles.footer}>
+          <Text style={styles.footerText}>{t('login.no_account')}</Text>
+          <Pressable
+            onPress={() => navigation.navigate('Register')}
+            accessibilityRole="link"
+            accessibilityLabel={t('login.register')}
+            testID="login-register-link"
+            style={({ pressed }) => [styles.footerLink, pressed ? styles.footerLinkPressed : null]}
+          >
+            <Text style={styles.footerLinkText}>{t('login.register')}</Text>
+          </Pressable>
+        </View>
       </ScrollView>
     </Screen>
   );
@@ -157,8 +170,28 @@ const styles = StyleSheet.create({
     color: colors.warning700,
   },
   footer: {
-    textAlign: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexWrap: 'wrap',
+    gap: 4,
+    minHeight: layout.minTouchTarget,
+  },
+  footerText: {
     fontSize: 14,
     color: colors.textLight500,
+  },
+  footerLink: {
+    minHeight: layout.minTouchTarget,
+    justifyContent: 'center',
+    paddingHorizontal: 8,
+  },
+  footerLinkPressed: {
+    opacity: 0.7,
+  },
+  footerLinkText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: colors.primary600,
   },
 });

@@ -12,6 +12,8 @@ export type RootStackParamList = {
   Detail: { slug: string };
   ApplicationDetail: { id: number };
   Login: undefined;
+  /** Account creation. Pushed from `Login`; a successful sign-up resets to `Main`. */
+  Register: undefined;
   /** Admin console. Every admin screen renders `AdminGate` first. */
   Admin: undefined;
   AdminScholarships: undefined;
