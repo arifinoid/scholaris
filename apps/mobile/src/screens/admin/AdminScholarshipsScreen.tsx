@@ -249,7 +249,9 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
   },
   filterRow: {
+    // See DirectoryScreen.filterRow: a shrinkable row is squashed on web.
     flexGrow: 0,
+    flexShrink: 0,
     marginTop: 8,
   },
   filterContent: {

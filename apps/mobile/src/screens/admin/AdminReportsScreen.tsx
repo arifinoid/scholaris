@@ -203,7 +203,9 @@ const styles = StyleSheet.create({
     color: colors.textLight500,
   },
   filterRow: {
+    // See DirectoryScreen.filterRow: a shrinkable row is squashed on web.
     flexGrow: 0,
+    flexShrink: 0,
     marginTop: 8,
   },
   filterContent: {

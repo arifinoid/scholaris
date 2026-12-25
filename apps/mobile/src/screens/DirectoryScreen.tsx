@@ -124,6 +124,7 @@ export function DirectoryScreen() {
         contentContainerStyle={styles.filterContent}
         accessibilityRole="group"
         accessibilityLabel={t('directory.filter_country')}
+        testID="filter-country-row"
       >
         <Chip
           label={t('directory.filter_all')}
@@ -149,6 +150,7 @@ export function DirectoryScreen() {
         contentContainerStyle={styles.filterContent}
         accessibilityRole="group"
         accessibilityLabel={t('directory.filter_level')}
+        testID="filter-level-row"
       >
         <Chip
           label={t('directory.filter_all')}
@@ -174,6 +176,7 @@ export function DirectoryScreen() {
         contentContainerStyle={styles.filterContent}
         accessibilityRole="group"
         accessibilityLabel={t('directory.filter_status')}
+        testID="filter-status-row"
       >
         <Chip
           label={t('directory.filter_all')}
@@ -310,7 +313,11 @@ const styles = StyleSheet.create({
     color: colors.textLight500,
   },
   filterRow: {
+    // react-native-web's ScrollView defaults to `flexShrink: 1`. The directory
+    // column is over-constrained by the list, so a shrinkable row is squashed to
+    // a fraction of its height and clips the chips; keep it at its intrinsic size.
     flexGrow: 0,
+    flexShrink: 0,
     marginTop: 8,
   },
   filterContent: {
