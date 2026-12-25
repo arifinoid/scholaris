@@ -1,0 +1,171 @@
+name: Deploy
+
+# Runs only after CI on main has succeeded, so a red build never reaches the VPS.
+# workflow_dispatch redeploys a chosen ref (defaults to the current main head)
+# and doubles as the rollback lever: run it against the previous merge commit.
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-scholaris-production
+  # Never cancel a deploy mid-flight: the release is uploaded, then activated,
+  # and a cancelled activation can leave `current` pointing at nothing.
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  # user@host, matching the other VPS apps' deploy jobs.
+  VPS_HOST: ${{ secrets.VPS_HOST }}
+  DOMAIN: scholaris.arifinoid.web.id
+  # Releases kept per deploy. The binary is ~60 MB, so this bounds disk use.
+  KEEP_RELEASES: 5
+
+jobs:
+  deploy:
+    name: Deploy to VPS
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_branch == 'main')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          # On workflow_run, github.sha is the default branch head, not the
+          # commit CI verified. Deploy exactly what was tested.
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.27'
+          cache-dependency-path: apps/api/go.sum
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.2'
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      # Static export served by nginx from /srv/scholaris/web.
+      - name: Build web export
+        run: bun run build:web
+
+      # Static binary for the VPS (x86_64-linux). -s -w roughly halves it, which
+      # matters because every release keeps a full copy.
+      - name: Build API binary
+        working-directory: apps/api
+        env:
+          CGO_ENABLED: '0'
+          GOOS: linux
+          GOARCH: amd64
+        run: go build -trimpath -ldflags='-s -w' -o "$RUNNER_TEMP/scholaris" .
+
+      - name: Configure SSH
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "${{ secrets.VPS_SSH_KEY }}" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          # ssh-keyscan takes a bare host, so strip the user@ prefix.
+          ssh-keyscan -H "${VPS_HOST#*@}" >> ~/.ssh/known_hosts 2>/dev/null
+
+      # Every commit lands in its own release directory, so a rollback is a
+      # re-point plus a restart. Only the binary and the catalog seed are
+      # uploaded: .env, .git and test fixtures never leave the runner.
+      - name: Upload release
+        run: |
+          release="/srv/scholaris/releases/${{ github.sha }}"
+          ssh "$VPS_HOST" "mkdir -p '$release/data'"
+          rsync -az --no-owner --no-group --chmod=F755 \
+            "$RUNNER_TEMP/scholaris" "$VPS_HOST:$release/scholaris"
+          rsync -az --no-owner --no-group --chmod=F644 \
+            data/ "$VPS_HOST:$release/data/"
+
+      # The web root is fixed rather than per-release, so it is swapped
+      # separately and a snapshot is kept: if activation fails, the previous
+      # export is restored.
+      - name: Upload web export
+        run: |
+          ssh "$VPS_HOST" \
+            'rm -rf /srv/scholaris/web.prev && cp -a /srv/scholaris/web /srv/scholaris/web.prev'
+          rsync -az --delete --no-owner --no-group --chmod=D755,F644 \
+            apps/mobile/dist/ "$VPS_HOST:/srv/scholaris/web/"
+
+      # Migration runs through the systemd oneshot, so it uses the same
+      # environment file as the API. A failure here fails the job and the
+      # rollback step restores the previous release and web export.
+      - name: Activate release
+        run: |
+          ssh "$VPS_HOST" "SHA=${{ github.sha }} DOMAIN=$DOMAIN bash -s" <<'REMOTE'
+          set -Eeuo pipefail
+
+          release="/srv/scholaris/releases/$SHA"
+
+          ln -sfn "$release" /srv/scholaris/current.new
+          mv -Tf /srv/scholaris/current.new /srv/scholaris/current
+
+          systemctl start scholaris-migrate
+          systemctl restart scholaris-api scholaris-queue
+          systemctl is-active --quiet scholaris-api
+          systemctl is-active --quiet scholaris-queue
+
+          # Through nginx, so the check covers TLS, the proxy and the new binary
+          # rather than just the process. --resolve pins the name to loopback:
+          # the VPS's public address is NATed, and the API port is a NixOS option
+          # that must not be duplicated here.
+          curl -fsS --retry 20 --retry-delay 3 --retry-connrefused \
+            --resolve "$DOMAIN:443:127.0.0.1" \
+            "https://$DOMAIN/api/v1/health"
+          REMOTE
+
+      - name: Roll back
+        if: failure()
+        run: |
+          ssh "$VPS_HOST" "SHA=${{ github.sha }} bash -s" <<'REMOTE'
+          set -uo pipefail
+
+          release="/srv/scholaris/releases/$SHA"
+          current="$(readlink -f /srv/scholaris/current || true)"
+
+          # Nothing was activated, so there is nothing to undo.
+          if [ "$current" != "$release" ]; then
+            echo "current is $current, not the release that failed; leaving it alone"
+            exit 0
+          fi
+
+          echo "rolling back from $release"
+
+          if [ -d /srv/scholaris/web.prev ]; then
+            rm -rf /srv/scholaris/web
+            cp -a /srv/scholaris/web.prev /srv/scholaris/web
+            rm -rf /srv/scholaris/web.prev
+          fi
+
+          prev="$(ls -1dt /srv/scholaris/releases/*/ | sed 's:/$::' | grep -vxF "$release" | head -1)"
+          if [ -n "$prev" ]; then
+            echo "restoring $prev"
+            ln -sfn "$prev" /srv/scholaris/current.new
+            mv -Tf /srv/scholaris/current.new /srv/scholaris/current
+            systemctl restart scholaris-api scholaris-queue || true
+          fi
+          REMOTE
+
+      - name: Prune old releases
+        if: success()
+        run: |
+          ssh "$VPS_HOST" "KEEP=$KEEP_RELEASES bash -s" <<'REMOTE'
+          set -Eeuo pipefail
+          rm -rf /srv/scholaris/web.prev
+          ls -1dt /srv/scholaris/releases/*/ | tail -n +$((KEEP + 1)) | xargs -r rm -rf
+          echo "deployed $(readlink -f /srv/scholaris/current)"
+          REMOTE
