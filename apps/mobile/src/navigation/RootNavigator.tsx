@@ -6,7 +6,9 @@ import { RootStackParamList } from './types';
 import { MainTabs } from './MainTabs';
 import { ApplicationDetailScreen } from '../screens/ApplicationDetailScreen';
 import { DetailScreen } from '../screens/DetailScreen';
+import { AuthCallbackScreen } from '../screens/AuthCallbackScreen';
 import { LoginScreen } from '../screens/LoginScreen';
+import { RegisterScreen } from '../screens/RegisterScreen';
 import { AdminHomeScreen } from '../screens/admin/AdminHomeScreen';
 import { AdminScholarshipsScreen } from '../screens/admin/AdminScholarshipsScreen';
 import { AdminScholarshipEditScreen } from '../screens/admin/AdminScholarshipEditScreen';
@@ -75,6 +77,12 @@ export function RootNavigator() {
         component={LoginScreen}
         options={{ headerShown: true, presentation: 'modal' }}
       />
+      <Stack.Screen
+        name="Register"
+        component={RegisterScreen}
+        options={{ headerShown: true, presentation: 'modal' }}
+      />
+      <Stack.Screen name="AuthCallback" component={AuthCallbackScreen} />
     </Stack.Navigator>
   );
 }

@@ -19,6 +19,10 @@ type Services struct {
 	VapidPrivateKey string
 	VapidSubject    string
 	WebPushEnabled  bool
+
+	// WebURL is the web app's origin, used to validate Google login's
+	// return_to. It falls back to APP_URL when APP_WEB_URL is not set.
+	WebURL string
 }
 
 func New(env *config.Env, app *laravel.App) Services {
@@ -47,6 +51,8 @@ func New(env *config.Env, app *laravel.App) Services {
 		VapidPrivateKey: privateKey,
 		VapidSubject:    subject,
 		WebPushEnabled:  webEnabled,
+
+		WebURL: env.String("APP_WEB_URL", env.String("APP_URL", "")),
 	}
 }
 

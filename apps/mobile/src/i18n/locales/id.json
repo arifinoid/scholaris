@@ -226,6 +226,33 @@
     "error_invalid": "Email atau kata sandi salah.",
     "google_unavailable": "Masuk dengan Google belum tersedia."
   },
+  "auth_callback": {
+    "title": "Menyelesaikan masuk",
+    "loading": "Sedang memasukkan Anda…",
+    "error_cancelled": "Anda membatalkan masuk dengan Google.",
+    "error_expired": "Sesi masuk dengan Google telah berakhir. Silakan coba lagi.",
+    "error_provider": "Masuk dengan Google gagal. Silakan coba lagi.",
+    "error_unverified": "Email akun Google Anda belum terverifikasi.",
+    "error_generic": "Tidak dapat menyelesaikan masuk. Silakan coba lagi."
+  },
+  "register": {
+    "title": "Daftar",
+    "subtitle": "Buat akun untuk menyimpan dan melacak aplikasi beasiswa Anda.",
+    "name": "Nama lengkap",
+    "name_placeholder": "Nama sesuai dokumen",
+    "password_confirm": "Konfirmasi kata sandi",
+    "password_confirm_placeholder": "Ulangi kata sandi",
+    "submit": "Daftar",
+    "have_account": "Sudah punya akun?",
+    "sign_in": "Masuk",
+    "error_required": "Bagian ini wajib diisi.",
+    "error_name_required": "Nama wajib diisi.",
+    "error_email": "Masukkan email yang valid.",
+    "error_password_min": "Kata sandi minimal 8 karakter.",
+    "error_password_match": "Konfirmasi kata sandi tidak cocok.",
+    "error_email_taken": "Email ini sudah terdaftar.",
+    "error_generic": "Terjadi kesalahan. Silakan coba lagi."
+  },
   "admin": {
     "title": "Konsol admin",
     "subtitle": "Kelola katalog, jalankan scrape, dan tinjau laporan.",

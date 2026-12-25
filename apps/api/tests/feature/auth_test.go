@@ -1,7 +1,6 @@
 package feature_test
 
 import (
-	"net/http"
 	"testing"
 
 	"go.laravel.com/laraveltest"
@@ -90,13 +89,6 @@ func TestLoggingOutRevokesTheToken(t *testing.T) {
 
 	client.WithToken(token).Post("/api/v1/auth/logout", nil).AssertOK()
 	client.WithToken(token).GetJSON("/api/v1/admin/ping").AssertUnauthorized()
-}
-
-func TestGoogleOAuthIsAPlaceholder(t *testing.T) {
-	client := tests.New(t)
-
-	client.GetJSON("/api/v1/auth/google").AssertStatus(http.StatusNotImplemented)
-	client.GetJSON("/api/v1/auth/google/callback").AssertStatus(http.StatusNotImplemented)
 }
 
 func loginToken(t *testing.T, client *laraveltest.Client, email string) string {

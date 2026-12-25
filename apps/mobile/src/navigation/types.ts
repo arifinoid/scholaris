@@ -11,7 +11,18 @@ export type RootStackParamList = {
   Main: NavigatorScreenParams<MainTabParamList>;
   Detail: { slug: string };
   ApplicationDetail: { id: number };
-  Login: undefined;
+  /**
+   * `notice` carries a localized message from the Google callback. The `|
+   * undefined` keeps `navigate('Login')` valid for the existing call sites.
+   */
+  Login: { notice?: string } | undefined;
+  /** Account creation. Pushed from `Login`; a successful sign-up resets to `Main`. */
+  Register: undefined;
+  /**
+   * Google OAuth redirect target. The token/error arrives in the URL fragment,
+   * which React Navigation does not parse, so the screen reads it directly.
+   */
+  AuthCallback: undefined;
   /** Admin console. Every admin screen renders `AdminGate` first. */
   Admin: undefined;
   AdminScholarships: undefined;

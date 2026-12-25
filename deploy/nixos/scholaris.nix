@@ -248,7 +248,10 @@ in
 
         GOOGLE_CLIENT_ID=${config.sops.placeholder."scholaris/google_client_id"}
         GOOGLE_CLIENT_SECRET=${config.sops.placeholder."scholaris/google_client_secret"}
-        GOOGLE_REDIRECT_URI=https://${cfg.domain}/api/v1/auth/google/callback
+        # Social login lives in the web middleware group, so the callback is at
+        # /auth/google/callback, not under the /api/v1 prefix.
+        GOOGLE_REDIRECT_URI=https://${cfg.domain}/auth/google/callback
+        APP_WEB_URL=https://${cfg.domain}
 
         SERVICE_TOKEN=${config.sops.placeholder."scholaris/service_token"}
         EXPO_PUSH_ENABLED=${lib.boolToString cfg.pushEnabled}
@@ -285,6 +288,13 @@ in
           extraConfig = securityHeaders;
         };
         locations."/up" = {
+          proxyPass = "http://127.0.0.1:${toString cfg.port}";
+          extraConfig = securityHeaders;
+        };
+        # Google login lives in the web middleware group, so its paths are not
+        # under /api. Proxy only /auth/google: the SPA serves its own
+        # /auth/callback route, which must not be captured here.
+        locations."/auth/google" = {
           proxyPass = "http://127.0.0.1:${toString cfg.port}";
           extraConfig = securityHeaders;
         };

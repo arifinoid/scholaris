@@ -45,6 +45,12 @@ describe('navigation linking', () => {
     expect(route?.params).toEqual({ id: '1' });
   });
 
+  it('maps the Google OAuth callback path to AuthCallback', () => {
+    const route = focusedRoute(getStateFromPath('/auth/callback', config));
+
+    expect(route?.name).toBe('AuthCallback');
+  });
+
   it('maps the root path to Main', () => {
     const route = focusedRoute(getStateFromPath('/', config));
 

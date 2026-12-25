@@ -48,6 +48,11 @@ export const linking: LinkingOptions<RootStackParamList> = {
       Detail: 'scholarships/:slug',
       ApplicationDetail: 'applications/:id',
       Login: 'login',
+      Register: 'register',
+      // React Navigation matches this path but cannot parse the `#token`/`#error`
+      // fragment (web linking only sees `pathname + search`), so the screen
+      // reads `window.location.hash` itself.
+      AuthCallback: 'auth/callback',
       Admin: 'admin',
       AdminScholarships: 'admin/scholarships',
       AdminScholarshipEdit: 'admin/scholarships/:id?',

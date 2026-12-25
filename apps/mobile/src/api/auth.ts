@@ -14,9 +14,12 @@ export const authKeys = {
   me: ['auth', 'me'] as const,
 };
 
-/** `GET /me` — the authenticated user profile. */
-export async function fetchMe(): Promise<AuthUser> {
-  const payload = await apiRequest<AuthUser | { data: AuthUser }>('/me');
+/**
+ * `GET /me` — the authenticated user profile. Pass an explicit token to use a
+ * bearer token that is not (yet) in the auth store, e.g. the Google callback.
+ */
+export async function fetchMe(token?: string): Promise<AuthUser> {
+  const payload = await apiRequest<AuthUser | { data: AuthUser }>('/me', { token });
   return unwrapData(payload);
 }
 
@@ -41,7 +44,8 @@ export async function updateLocale(locale: string): Promise<AuthUser> {
 export function useMe(options: { enabled?: boolean } = {}): UseQueryResult<AuthUser, Error> {
   return useQuery({
     queryKey: authKeys.me,
-    queryFn: fetchMe,
+    // Wrapped so TanStack's query-function context is not passed as `token`.
+    queryFn: () => fetchMe(),
     staleTime: 5 * 60_000,
     enabled: options.enabled,
   });
