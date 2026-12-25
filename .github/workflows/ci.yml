@@ -93,9 +93,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Pinned to the bun that wrote the committed bun.lock, and kept in step
+      # with the deploy job: bun 1.2 cannot install this lockfile frozen.
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: '1.2'
+          bun-version: '1.4.2'
 
       - name: Install
         run: bun install
