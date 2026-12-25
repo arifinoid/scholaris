@@ -6,6 +6,7 @@ import { RootStackParamList } from './types';
 import { MainTabs } from './MainTabs';
 import { ApplicationDetailScreen } from '../screens/ApplicationDetailScreen';
 import { DetailScreen } from '../screens/DetailScreen';
+import { AuthCallbackScreen } from '../screens/AuthCallbackScreen';
 import { LoginScreen } from '../screens/LoginScreen';
 import { RegisterScreen } from '../screens/RegisterScreen';
 import { AdminHomeScreen } from '../screens/admin/AdminHomeScreen';
@@ -81,6 +82,7 @@ export function RootNavigator() {
         component={RegisterScreen}
         options={{ headerShown: true, presentation: 'modal' }}
       />
+      <Stack.Screen name="AuthCallback" component={AuthCallbackScreen} />
     </Stack.Navigator>
   );
 }

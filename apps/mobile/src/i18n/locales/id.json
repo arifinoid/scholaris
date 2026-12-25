@@ -226,6 +226,15 @@
     "error_invalid": "Email atau kata sandi salah.",
     "google_unavailable": "Masuk dengan Google belum tersedia."
   },
+  "auth_callback": {
+    "title": "Menyelesaikan masuk",
+    "loading": "Sedang memasukkan Anda…",
+    "error_cancelled": "Anda membatalkan masuk dengan Google.",
+    "error_expired": "Sesi masuk dengan Google telah berakhir. Silakan coba lagi.",
+    "error_provider": "Masuk dengan Google gagal. Silakan coba lagi.",
+    "error_unverified": "Email akun Google Anda belum terverifikasi.",
+    "error_generic": "Tidak dapat menyelesaikan masuk. Silakan coba lagi."
+  },
   "register": {
     "title": "Daftar",
     "subtitle": "Buat akun untuk menyimpan dan melacak aplikasi beasiswa Anda.",

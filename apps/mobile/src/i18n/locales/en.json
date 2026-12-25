@@ -226,6 +226,15 @@
     "error_invalid": "Incorrect email or password.",
     "google_unavailable": "Google sign-in is not available yet."
   },
+  "auth_callback": {
+    "title": "Finishing sign-in",
+    "loading": "Signing you in…",
+    "error_cancelled": "You cancelled the Google sign-in.",
+    "error_expired": "The Google sign-in session expired. Please try again.",
+    "error_provider": "Google sign-in failed. Please try again.",
+    "error_unverified": "Your Google account email is not verified.",
+    "error_generic": "Could not finish signing in. Please try again."
+  },
   "register": {
     "title": "Sign up",
     "subtitle": "Create an account to save and track your scholarship applications.",

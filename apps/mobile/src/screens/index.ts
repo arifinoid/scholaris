@@ -6,3 +6,4 @@ export { NotificationCenterScreen } from './NotificationCenterScreen';
 export { ProfileScreen } from './ProfileScreen';
 export { LoginScreen } from './LoginScreen';
 export { RegisterScreen } from './RegisterScreen';
+export { AuthCallbackScreen } from './AuthCallbackScreen';

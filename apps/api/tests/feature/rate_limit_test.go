@@ -33,6 +33,20 @@ func TestAuthEndpointsAreThrottledPerIP(t *testing.T) {
 	client.PostJSON("/api/v1/auth/login", credentials).AssertOK()
 }
 
+func TestGoogleAuthSharesTheAuthThrottleBucket(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+	credentials := map[string]any{"email": user.Email, "password": "password"}
+
+	for range 20 {
+		client.PostJSON("/api/v1/auth/login", credentials).AssertOK()
+	}
+
+	// The web Google routes count against the same per-IP "auth" bucket as the
+	// API auth routes, so a client cannot reset the limit by switching paths.
+	client.Get("/auth/google").AssertTooManyRequests()
+}
+
 func TestAuthThrottleIsIsolatedPerIP(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)

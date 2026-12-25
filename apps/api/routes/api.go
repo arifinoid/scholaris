@@ -34,8 +34,6 @@ func API(route *routing.Router, cfg *config.Config) {
 	authn.Post("/register", authhttp.Register)
 	authn.Post("/login", authhttp.Login)
 	authn.Post("/logout", authhttp.Logout).Middleware(auth.Via(authhttp.BearerToken))
-	authn.Get("/google", authhttp.Google)
-	authn.Get("/google/callback", authhttp.GoogleCallback)
 
 	me := route.Prefix("/me").
 		Middleware(auth.Via(authhttp.BearerToken), web.MiddlewareFunc(middleware.RequireAuth))
