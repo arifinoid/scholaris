@@ -1,5 +1,6 @@
 import React from 'react';
 import { fireEvent, waitFor } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 
 import type { Scholarship } from '../src/api/types';
 import { DirectoryScreen } from '../src/screens/DirectoryScreen';
@@ -99,6 +100,21 @@ describe('DirectoryScreen', () => {
       );
       expect(called).toBe(true);
     });
+  });
+
+  it('keeps the filter rows at their intrinsic height on web', async () => {
+    mockApi();
+    const { getByTestId } = await renderApp(<DirectoryScreen />);
+
+    // react-native-web's ScrollView defaults to `flexShrink: 1`. The directory
+    // column is over-constrained by the list, so a shrinkable row collapses to a
+    // fraction of its height and the chip labels are clipped out of sight.
+    for (const testID of ['filter-country-row', 'filter-level-row', 'filter-status-row']) {
+      expect(StyleSheet.flatten(getByTestId(testID).props.style)).toMatchObject({
+        flexGrow: 0,
+        flexShrink: 0,
+      });
+    }
   });
 
   it('debounces search input and sends the query', async () => {
