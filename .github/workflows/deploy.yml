@@ -49,10 +49,13 @@ jobs:
           go-version: '1.27'
           cache-dependency-path: apps/api/go.sum
 
+      # Must match the bun that wrote the committed bun.lock: bun 1.2 rejects it
+      # ("lockfile had changes, but lockfile is frozen") even though it is
+      # current. Keep this and the CI job's bun-version in step.
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
         with:
-          bun-version: '1.2'
+          bun-version: '1.4.2'
 
       - name: Install dependencies
         run: bun install --frozen-lockfile
@@ -128,9 +131,14 @@ jobs:
             "https://$DOMAIN/api/v1/health"
           REMOTE
 
+      # Self-sufficient on purpose: this runs after *any* earlier failure, so it
+      # cannot assume the Configure SSH step happened. Without the host key it
+      # would die on "Host key verification failed" and the release would stay
+      # pointed at a broken deploy.
       - name: Roll back
         if: failure()
         run: |
+          ssh-keyscan -H "${VPS_HOST#*@}" >> ~/.ssh/known_hosts 2>/dev/null || true
           ssh "$VPS_HOST" "SHA=${{ github.sha }} bash -s" <<'REMOTE'
           set -uo pipefail
 
