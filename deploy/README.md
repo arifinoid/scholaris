@@ -39,11 +39,12 @@ session cookies work.
 fallback a shared link would 404 on a fresh visit or a refresh. `/_expo/` assets
 are served with a long immutable cache; `index.html` is never cached.
 
-The deploy job must upload the export next to the binary:
+The export is uploaded to `webRoot` as part of the deploy (see
+[Continuous deployment](#continuous-deployment) below). By hand that is:
 
 ```bash
 just build-web
-rsync -a --delete apps/mobile/dist/ scholaris@vps:/srv/scholaris/web/
+rsync -a --delete apps/mobile/dist/ root@<vps>:/srv/scholaris/web/
 ```
 
 ### Object storage
@@ -141,6 +142,49 @@ Deploy steps: upload the binary and `data/` into a new release, flip `current`,
 upload the web export to `webRoot`, run `systemctl start scholaris-migrate`, then
 restart `scholaris-api` and `scholaris-queue`. nginx needs no restart — it reads
 the files from disk.
+
+## Continuous deployment
+
+Merging to `main` redeploys production. `.github/workflows/deploy.yml` runs after
+`CI` on `main` concludes successfully (`workflow_run`), so a red build never
+reaches the VPS; `workflow_dispatch` redeploys a chosen ref and is the rollback
+lever.
+
+Each run builds both artefacts from the exact commit CI verified, uploads them to
+`releases/<sha>/`, snapshots the current web export to `web.prev`, swaps
+`/srv/scholaris/web/`, flips `current`, runs `scholaris-migrate`, restarts the API
+and the queue worker, then checks `https://<domain>/api/v1/health` **through nginx
+on the host** (`--resolve` pins the name to loopback, so the API port is not
+duplicated in the workflow). Any failure runs the rollback step, which restores
+the previous release and the snapshotted web export. The five newest releases are
+kept.
+
+Secrets (repository settings → secrets): `VPS_HOST` (`root@<vps>`) and
+`VPS_SSH_KEY`, the same `github-actions-deploy` key the other VPS apps use. The
+key authenticates as root, so it is a full-root credential — rotate it like one.
+
+Manual equivalent, when the workflow cannot be used:
+
+```bash
+just build-web
+cd apps/api && CGO_ENABLED=0 GOOS=linux GOARCH=amd64 \
+  go build -trimpath -ldflags='-s -w' -o /tmp/scholaris .
+rsync -az /tmp/scholaris root@<vps>:/srv/scholaris/releases/<sha>/scholaris
+rsync -az data/ root@<vps>:/srv/scholaris/releases/<sha>/data/
+rsync -a --delete apps/mobile/dist/ root@<vps>:/srv/scholaris/web/
+ssh root@<vps> "ln -sfn /srv/scholaris/releases/<sha> /srv/scholaris/current"
+ssh root@<vps> "systemctl start scholaris-migrate && \
+  systemctl restart scholaris-api scholaris-queue"
+```
+
+### Follow-ups
+
+- The web root is fixed, not per-release, so the web swap is not atomic with the
+  `current` flip. A failure between the two leaves the new export paired with the
+  old API; the rollback step undoes it, but the window is visible. Pointing
+  `webRoot` at `current/web` would make the whole deploy a single symlink flip.
+- The deploy key is shared with the other VPS apps and is unrestricted root. A
+  forced command (`command=` in `authorized_keys`) would contain a leak.
 
 Seed the catalog once, on an empty database, and leave the `database` seeder
 (the `test@example.com` account) out of a production deploy:
